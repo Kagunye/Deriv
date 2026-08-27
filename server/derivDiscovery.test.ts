@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { normalizeActiveSymbols } from "../shared/derivDiscovery";
+import { filterAndSortDiscoveredMarkets, fallbackDiscoveredMarkets, normalizeActiveSymbols } from "../shared/derivDiscovery";
 import { parseDerivActiveSymbolsMessage } from "../client/src/lib/derivStream";
 import { MARKETS } from "../shared/marketAnalysis";
 
@@ -29,5 +29,13 @@ describe("Deriv active-symbol discovery", () => {
     expect(normalized.source).toBe("FALLBACK_CATALOG");
     expect(normalized.markets).toHaveLength(MARKETS.length);
     expect(normalized.markets[0]?.derivSymbol).toBe("R_75");
+  });
+
+  it("filters by market metadata and sorts results deterministically", () => {
+    const markets = fallbackDiscoveredMarkets(MARKETS).markets;
+    expect(filterAndSortDiscoveredMarkets(markets, "all", "frxeurusd", "default").map((market) => market.symbol)).toEqual(["EURUSD"]);
+    expect(filterAndSortDiscoveredMarkets(markets, "Forex", "", "name-asc").map((market) => market.symbol)).toEqual(["EURUSD", "GBPJPY", "USDJPY"]);
+    expect(filterAndSortDiscoveredMarkets(markets, "all", "", "price-desc")[0]?.symbol).toBe("Volatility 75 Index");
+    expect(filterAndSortDiscoveredMarkets(markets, "all", "", "change-desc")[0]?.symbol).toBe("Volatility 75 Index");
   });
 });

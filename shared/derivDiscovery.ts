@@ -1,4 +1,4 @@
-import { DERIV_STREAM_SYMBOLS, MARKETS, MarketDefinition } from "./marketAnalysis";
+import { DERIV_STREAM_SYMBOLS, MARKETS, MarketDefinition, MarketGroup } from "./marketAnalysis";
 
 export type DerivActiveSymbol = {
   symbol?: string;
@@ -19,6 +19,9 @@ export type DiscoveredMarkets = {
   markets: DiscoveredMarket[];
   source: "DERIV_ACTIVE_SYMBOLS" | "FALLBACK_CATALOG";
 };
+
+export type ActiveMarketGroupFilter = "all" | MarketGroup;
+export type ActiveMarketSort = "default" | "name-asc" | "price-desc" | "change-desc";
 
 function normalize(value: string | undefined) {
   return (value ?? "").toLowerCase().replace(/[^a-z0-9]/g, "");
@@ -47,4 +50,25 @@ export function normalizeActiveSymbols(activeSymbols: DerivActiveSymbol[], fallb
 
 export function fallbackDiscoveredMarkets(fallback: MarketDefinition[] = MARKETS): DiscoveredMarkets {
   return { markets: fallback.map((market) => ({ ...market, derivSymbol: DERIV_STREAM_SYMBOLS[market.symbol] ?? market.symbol })), source: "FALLBACK_CATALOG" };
+}
+
+export function filterAndSortDiscoveredMarkets(markets: DiscoveredMarket[], group: ActiveMarketGroupFilter, query: string, sort: ActiveMarketSort): DiscoveredMarket[] {
+  const normalizedQuery = normalize(query.trim());
+  const filtered = markets.filter((market) => {
+    if (group !== "all" && market.group !== group) return false;
+    if (!normalizedQuery) return true;
+    return [market.name, market.symbol, market.quote, market.derivSymbol].some((value) => normalize(value).includes(normalizedQuery));
+  });
+
+  if (sort === "default") return filtered;
+
+  return [...filtered].sort((left, right) => {
+    if (sort === "name-asc") {
+      return left.name.localeCompare(right.name) || left.quote.localeCompare(right.quote);
+    }
+    if (sort === "price-desc") {
+      return right.price - left.price || left.name.localeCompare(right.name);
+    }
+    return right.change - left.change || left.name.localeCompare(right.name);
+  });
 }

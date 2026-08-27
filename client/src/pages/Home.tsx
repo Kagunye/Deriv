@@ -2,8 +2,8 @@ import { startLogin } from "@/const";
 import { trpc } from "@/lib/trpc";
 import { connectDerivTickStream, discoverDerivActiveSymbols } from "@/lib/derivStream";
 import type { DerivStreamStatus } from "@/lib/derivStream";
-import { fallbackDiscoveredMarkets, normalizeActiveSymbols } from "../../../shared/derivDiscovery";
-import type { DiscoveredMarket } from "../../../shared/derivDiscovery";
+import { fallbackDiscoveredMarkets, filterAndSortDiscoveredMarkets, normalizeActiveSymbols } from "../../../shared/derivDiscovery";
+import type { ActiveMarketGroupFilter, ActiveMarketSort, DiscoveredMarket } from "../../../shared/derivDiscovery";
 import {
   Activity,
   ArrowDownRight,
@@ -22,6 +22,7 @@ import {
   LockKeyhole,
   Menu,
   RefreshCw,
+  Search,
   Settings2,
   ShieldAlert,
   SlidersHorizontal,
@@ -118,6 +119,9 @@ export default function Home() {
   const [alert, setAlert] = useState<AlertPreferences>(initialAlert);
   const [eventScoreFilter, setEventScoreFilter] = useState<"all" | "50" | "75">("all");
   const [eventSort, setEventSort] = useState<"high" | "low">("high");
+  const [marketQuery, setMarketQuery] = useState("");
+  const [marketGroupFilter, setMarketGroupFilter] = useState<ActiveMarketGroupFilter>("all");
+  const [marketSort, setMarketSort] = useState<ActiveMarketSort>("default");
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [lastRefreshed, setLastRefreshed] = useState("just now");
   const [liveAlerts, setLiveAlerts] = useState<BrowserAlert[]>([]);
@@ -262,6 +266,7 @@ export default function Home() {
     group,
     markets: availableMarkets.filter((market) => market.group === group),
   }));
+  const filteredMarkets = useMemo(() => filterAndSortDiscoveredMarkets(availableMarkets, marketGroupFilter, marketQuery, marketSort), [availableMarkets, marketGroupFilter, marketQuery, marketSort]);
 
   if (!snapshot) {
     return (
@@ -386,6 +391,49 @@ export default function Home() {
             <div className="hero-meta-item"><span>{isLiveConnected ? "Last live tick" : "Last refresh"}</span><strong>{selectedLiveQuote ? new Date(selectedLiveQuote.epoch * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" }) : lastRefreshed}</strong></div>
             <button className="refresh-button" onClick={handleRefresh} disabled={snapshotQuery.isFetching}><RefreshCw className={`h-4 w-4 ${snapshotQuery.isFetching ? "spin" : ""}`} /> Refresh</button>
           </div>
+        </section>
+
+        <section className="panel market-finder" aria-labelledby="market-finder-title">
+          <div className="market-finder-header">
+            <div>
+              <div className="panel-kicker"><Search className="h-3.5 w-3.5" /> Active symbols</div>
+              <h2 id="market-finder-title">Find a market</h2>
+              <p>Search by name, quote, or Deriv symbol, then narrow the live universe.</p>
+            </div>
+            <span className="market-result-count">{filteredMarkets.length} of {availableMarkets.length} markets</span>
+          </div>
+          <div className="market-finder-controls">
+            <label className="market-search-field">
+              <Search className="h-3.5 w-3.5" />
+              <span className="sr-only">Search active symbols</span>
+              <input value={marketQuery} onChange={(event) => setMarketQuery(event.target.value)} placeholder="Search markets…" aria-label="Search active symbols" />
+              {marketQuery ? <button type="button" onClick={() => setMarketQuery("")} aria-label="Clear market search"><X className="h-3.5 w-3.5" /></button> : null}
+            </label>
+            <label className="market-filter-select">
+              <span>Group</span>
+              <select value={marketGroupFilter} onChange={(event) => setMarketGroupFilter(event.target.value as ActiveMarketGroupFilter)} aria-label="Filter active symbols by market group">
+                <option value="all">All groups</option>
+                {(Object.keys(groupLabels) as MarketGroup[]).map((group) => <option key={group} value={group}>{groupLabels[group]}</option>)}
+              </select>
+            </label>
+            <label className="market-filter-select">
+              <span>Sort</span>
+              <select value={marketSort} onChange={(event) => setMarketSort(event.target.value as ActiveMarketSort)} aria-label="Sort active symbols">
+                <option value="default">Recommended</option>
+                <option value="name-asc">Name A–Z</option>
+                <option value="price-desc">Price high → low</option>
+                <option value="change-desc">Move high → low</option>
+              </select>
+            </label>
+          </div>
+          {filteredMarkets.length ? <div className="market-finder-grid" role="list" aria-label="Filtered active symbols">
+            {filteredMarkets.map((market) => <button type="button" className={`market-finder-card ${market.symbol === symbol ? "selected" : ""}`} key={market.symbol} onClick={() => handleMarketChange(market.symbol)} aria-pressed={market.symbol === symbol}>
+              <span className={`market-finder-dot ${market.accent}`} />
+              <span className="market-finder-copy"><strong>{market.name}</strong><small>{market.quote} · {market.group}</small></span>
+              <span className="market-finder-price"><strong>{formatPrice(market.price, market.precision)}</strong><small className={market.change >= 0 ? "long-text" : "short-text"}>{market.change >= 0 ? "+" : ""}{market.change.toFixed(2)}%</small></span>
+              <ArrowUpRight className="market-finder-arrow h-3.5 w-3.5" />
+            </button>)}
+          </div> : <div className="market-finder-empty"><Search className="h-4 w-4" /><div><strong>No markets match that search.</strong><span>Try a quote such as EURUSD or clear one of the filters.</span></div><button type="button" onClick={() => { setMarketQuery(""); setMarketGroupFilter("all"); setMarketSort("default"); }}>Reset filters</button></div>}
         </section>
 
         <section className="metric-grid">

@@ -80,3 +80,7 @@
 - [x] Add tests for discovery parsing, group mapping, de-duplication, and fallback behavior.
 
 - [x] Add explicit assertions that discovered synthetic, forex, and commodity markets retain their correct groups.
+
+- [x] Add search, market-group filtering, and sort controls to the dynamically discovered active-symbol list.
+- [x] Add deterministic helper tests for active-symbol filtering and sorting behavior.
+- [x] Verify the controls on desktop and mobile, then run TypeScript, Vitest, and the production build.
