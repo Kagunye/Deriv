@@ -52,6 +52,11 @@ export function fallbackDiscoveredMarkets(fallback: MarketDefinition[] = MARKETS
   return { markets: fallback.map((market) => ({ ...market, derivSymbol: DERIV_STREAM_SYMBOLS[market.symbol] ?? market.symbol })), source: "FALLBACK_CATALOG" };
 }
 
+export function resolveDiscoveredMarketPrice(market: DiscoveredMarket, liveQuotes: Record<string, { price: number }> = {}) {
+  const livePrice = liveQuotes[market.symbol]?.price;
+  return typeof livePrice === "number" && Number.isFinite(livePrice) ? livePrice : market.price;
+}
+
 export function filterAndSortDiscoveredMarkets(markets: DiscoveredMarket[], group: ActiveMarketGroupFilter, query: string, sort: ActiveMarketSort): DiscoveredMarket[] {
   const normalizedQuery = normalize(query.trim());
   const filtered = markets.filter((market) => {

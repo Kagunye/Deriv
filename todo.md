@@ -114,3 +114,7 @@
 - [x] Add an accessible Clear Filters button beside the Live Signals active-filter badge.
 - [x] Reset the Live Signals contract filter to All and synchronize the persisted preference.
 - [x] Verify reset interaction, responsive layout, TypeScript, Vitest, and production build.
+
+- [x] Verify Deriv’s official public tick and active-symbol response fields against the current live quote adapter.
+- [x] Align the selected-market price and timestamp with the matching live Deriv quote, with safe demo fallback when unavailable.
+- [x] Add live-price mapping tests and verify the dashboard, TypeScript, Vitest, and production build.

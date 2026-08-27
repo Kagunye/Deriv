@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { filterAndSortDiscoveredMarkets, fallbackDiscoveredMarkets, normalizeActiveSymbols } from "../shared/derivDiscovery";
+import { filterAndSortDiscoveredMarkets, fallbackDiscoveredMarkets, normalizeActiveSymbols, resolveDiscoveredMarketPrice } from "../shared/derivDiscovery";
 import { parseDerivActiveSymbolsMessage } from "../client/src/lib/derivStream";
 import { MARKETS } from "../shared/marketAnalysis";
 
@@ -29,6 +29,15 @@ describe("Deriv active-symbol discovery", () => {
     expect(normalized.source).toBe("FALLBACK_CATALOG");
     expect(normalized.markets).toHaveLength(MARKETS.length);
     expect(normalized.markets[0]?.derivSymbol).toBe("R_75");
+  });
+
+  it("resolves live Deriv prices by market symbol and falls back safely", () => {
+    const market = fallbackDiscoveredMarkets(MARKETS).markets[0];
+    expect(market).toBeDefined();
+    if (!market) return;
+    expect(resolveDiscoveredMarketPrice(market, { [market.symbol]: { price: 4822.12 } })).toBe(4822.12);
+    expect(resolveDiscoveredMarketPrice(market, { [market.symbol]: { price: Number.NaN } })).toBe(market.price);
+    expect(resolveDiscoveredMarketPrice(market)).toBe(market.price);
   });
 
   it("filters by market metadata and sorts results deterministically", () => {
