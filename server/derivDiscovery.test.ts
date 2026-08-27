@@ -1,0 +1,33 @@
+import { describe, expect, it } from "vitest";
+import { normalizeActiveSymbols } from "../shared/derivDiscovery";
+import { parseDerivActiveSymbolsMessage } from "../client/src/lib/derivStream";
+import { MARKETS } from "../shared/marketAnalysis";
+
+describe("Deriv active-symbol discovery", () => {
+  it("parses the active_symbols response and maps supported markets", () => {
+    const symbols = parseDerivActiveSymbolsMessage(JSON.stringify({ msg_type: "active_symbols", active_symbols: [
+      { underlying_symbol: "1HZ75V", underlying_symbol_name: "Volatility 75 (1s) Index", pip_size: 0.01 },
+      { underlying_symbol: "frxEURUSD", underlying_symbol_name: "EUR/USD", pip_size: 0.00001 },
+      { underlying_symbol: "1HZ75V", underlying_symbol_name: "Duplicate Volatility 75", pip_size: 0.01 },
+      { underlying_symbol: "CRASH500", underlying_symbol_name: "Crash 500 Index", pip_size: 0.01 },
+      { underlying_symbol: "frxGBPJPY", underlying_symbol_name: "GBP/JPY", pip_size: 0.001 },
+      { underlying_symbol: "frxXAUUSD", underlying_symbol_name: "Gold/USD", pip_size: 0.01 },
+    ] }));
+    expect(symbols).toHaveLength(6);
+    const normalized = normalizeActiveSymbols(symbols ?? [], MARKETS);
+    expect(normalized.source).toBe("DERIV_ACTIVE_SYMBOLS");
+    expect(normalized.markets.map((market) => market.symbol)).toEqual(["Volatility 75 Index", "Crash 500 Index", "EURUSD", "GBPJPY", "XAUUSD"]);
+    expect(normalized.markets.find((market) => market.symbol === "Volatility 75 Index")?.group).toBe("Synthetic indices");
+    expect(normalized.markets.find((market) => market.symbol === "EURUSD")?.group).toBe("Forex");
+    expect(normalized.markets.find((market) => market.symbol === "XAUUSD")?.group).toBe("Commodities");
+    expect(normalized.markets[0]?.derivSymbol).toBe("1HZ75V");
+    expect(normalized.markets.find((market) => market.symbol === "EURUSD")?.precision).toBe(5);
+  });
+
+  it("falls back to the curated catalog when the response has no supported markets", () => {
+    const normalized = normalizeActiveSymbols([{ underlying_symbol: "UNKNOWN", underlying_symbol_name: "Unsupported market" }], MARKETS);
+    expect(normalized.source).toBe("FALLBACK_CATALOG");
+    expect(normalized.markets).toHaveLength(MARKETS.length);
+    expect(normalized.markets[0]?.derivSymbol).toBe("R_75");
+  });
+});

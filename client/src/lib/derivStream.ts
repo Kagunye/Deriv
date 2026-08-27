@@ -1,3 +1,5 @@
+import type { DerivActiveSymbol } from "../../../shared/derivDiscovery";
+
 export type DerivTick = {
   symbol: string;
   quote: number;
@@ -19,6 +21,48 @@ export function getDerivSourceStatus(status: DerivStreamStatus) {
 }
 
 const DERIV_TICK_ENDPOINT = "wss://api.derivws.com/trading/v1/options/ws/public";
+
+export function parseDerivActiveSymbolsMessage(raw: string): DerivActiveSymbol[] | undefined {
+  try {
+    const data = JSON.parse(raw) as { msg_type?: string; active_symbols?: DerivActiveSymbol[] };
+    return data.msg_type === "active_symbols" && Array.isArray(data.active_symbols) ? data.active_symbols : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+export function discoverDerivActiveSymbols(onSymbols: (symbols: DerivActiveSymbol[]) => void, onStatus: (status: DerivStreamStatus) => void): DerivStreamController {
+  let socket: WebSocket | null = null;
+  let finished = false;
+  if (typeof WebSocket === "undefined") {
+    onStatus("error");
+    onSymbols([]);
+    return { close: () => undefined };
+  }
+  onStatus("connecting");
+  socket = new WebSocket(DERIV_TICK_ENDPOINT);
+  socket.onopen = () => {
+    onStatus("connected");
+    socket?.send(JSON.stringify({ active_symbols: "brief", req_id: 1 }));
+  };
+  socket.onmessage = (event) => {
+    const symbols = parseDerivActiveSymbolsMessage(event.data);
+    if (!symbols) return;
+    finished = true;
+    onSymbols(symbols);
+    onStatus("closed");
+    socket?.close();
+  };
+  socket.onerror = () => {
+    onStatus("error");
+    onSymbols([]);
+  };
+  socket.onclose = () => {
+    socket = null;
+    if (!finished) onStatus("closed");
+  };
+  return { close: () => { finished = true; socket?.close(); socket = null; } };
+}
 
 export function parseDerivTickMessage(raw: string, subscriptions: Array<{ internalSymbol: string; derivSymbol: string }>): DerivTick | undefined {
   try {

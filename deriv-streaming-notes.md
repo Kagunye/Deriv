@@ -8,3 +8,6 @@ References:
 - https://developers.deriv.com/docs/data/ticks/
 - https://developers.deriv.com/docs/examples/
 - https://developers.deriv.com/docs/options/ws-public/
+
+
+Live probe verification on 2026-08-27: the current public endpoint accepts `{ "active_symbols": "brief", "req_id": 1 }`; including the legacy `product_type` field returns `InputValidationFailed`. Returned records use `underlying_symbol`, `underlying_symbol_name`, and `pip_size`. The dashboard now normalizes those fields and the browser preview confirmed discovered labels such as Volatility 75 (1s) Index · 1HZ75V, EUR/USD · frxEURUSD, and dynamically selected live quotes.

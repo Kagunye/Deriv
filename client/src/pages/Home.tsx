@@ -1,7 +1,9 @@
 import { startLogin } from "@/const";
 import { trpc } from "@/lib/trpc";
-import { connectDerivTickStream } from "@/lib/derivStream";
+import { connectDerivTickStream, discoverDerivActiveSymbols } from "@/lib/derivStream";
 import type { DerivStreamStatus } from "@/lib/derivStream";
+import { fallbackDiscoveredMarkets, normalizeActiveSymbols } from "../../../shared/derivDiscovery";
+import type { DiscoveredMarket } from "../../../shared/derivDiscovery";
 import {
   Activity,
   ArrowDownRight,
@@ -38,7 +40,6 @@ import {
   formatPrice,
   MarketDefinition,
   MarketGroup,
-  DERIV_STREAM_SYMBOLS,
   MARKETS,
   TIMEFRAMES,
   Timeframe,
@@ -123,6 +124,8 @@ export default function Home() {
   const [browserPermission, setBrowserPermission] = useState<BrowserPermission>("default");
   const [liveQuotes, setLiveQuotes] = useState<Record<string, { price: number; epoch: number }>>({});
   const [liveFeedStatus, setLiveFeedStatus] = useState<DerivStreamStatus>("connecting");
+  const [availableMarkets, setAvailableMarkets] = useState<DiscoveredMarket[]>(() => fallbackDiscoveredMarkets().markets);
+  const [discoveryStatus, setDiscoveryStatus] = useState<DerivStreamStatus>("connecting");
 
   const queryInput = useMemo(() => ({ symbol, timeframe }), [symbol, timeframe]);
   const historyInput = useMemo(() => ({ symbol }), [symbol]);
@@ -138,14 +141,14 @@ export default function Home() {
       rows: liveSignalsQuery.data.rows.map((row) => {
         const liveQuote = liveQuotes[row.symbol];
         if (!liveQuote) return row;
-        const precision = MARKETS.find((market) => market.symbol === row.symbol)?.precision ?? 5;
+        const precision = availableMarkets.find((market) => market.symbol === row.symbol)?.precision ?? 5;
         return { ...row, currentPrice: liveQuote.price.toFixed(precision), updatedAt: new Date(liveQuote.epoch * 1000).toISOString() };
       }),
     };
-  }, [liveFeedStatus, liveQuotes, liveSignalsQuery.data]);
+  }, [availableMarkets, liveFeedStatus, liveQuotes, liveSignalsQuery.data]);
   const aiSummaryQuery = trpc.market.aiSummary.useQuery(queryInput, { enabled: false, retry: 1 });
   const snapshot = snapshotQuery.data;
-  const currentMarket = snapshot?.market ?? MARKETS.find((market) => market.symbol === symbol) ?? MARKETS[0];
+  const currentMarket = snapshot?.market ?? availableMarkets.find((market) => market.symbol === symbol) ?? MARKETS[0];
   const selectedLiveQuote = liveQuotes[symbol];
   const isLiveConnected = liveFeedStatus === "connected";
   const aiEventScores = aiSummaryQuery.data?.eventScores;
@@ -159,9 +162,18 @@ export default function Home() {
   }, []);
 
   useEffect(() => {
-    const subscriptions = MARKETS.map((market) => ({ internalSymbol: market.symbol, derivSymbol: DERIV_STREAM_SYMBOLS[market.symbol] })).filter((item): item is { internalSymbol: string; derivSymbol: string } => Boolean(item.derivSymbol));
+    const subscriptions = availableMarkets.map((market) => ({ internalSymbol: market.symbol, derivSymbol: market.derivSymbol }));
     const stream = connectDerivTickStream(subscriptions, (tick) => setLiveQuotes((current) => ({ ...current, [tick.symbol]: { price: tick.quote, epoch: tick.epoch } })), setLiveFeedStatus);
     return () => stream.close();
+  }, [availableMarkets]);
+
+  useEffect(() => {
+    const discovery = discoverDerivActiveSymbols((symbols) => {
+      const normalized = normalizeActiveSymbols(symbols);
+      setAvailableMarkets(normalized.markets);
+      setDiscoveryStatus(normalized.source === "DERIV_ACTIVE_SYMBOLS" ? "connected" : "error");
+    }, setDiscoveryStatus);
+    return () => discovery.close();
   }, []);
 
   useEffect(() => {
@@ -248,7 +260,7 @@ export default function Home() {
 
   const groupedMarkets = (Object.keys(groupLabels) as MarketGroup[]).map((group) => ({
     group,
-    markets: MARKETS.filter((market) => market.group === group),
+    markets: availableMarkets.filter((market) => market.group === group),
   }));
 
   if (!snapshot) {

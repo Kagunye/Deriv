@@ -73,3 +73,10 @@
 - [x] Add reconnect and fallback status tests for connection error and close handling.
 
 - [x] Add adapter-level tests that simulate WebSocket error and close events, verify reconnect scheduling, and confirm demo fallback status transitions.
+
+- [x] Add typed active-symbol discovery and normalization from Deriv’s public WebSocket.
+- [x] Replace the hardcoded selector source and streaming subscription list with discovered markets.
+- [x] Preserve supported-market filtering and a curated fallback when discovery fails.
+- [x] Add tests for discovery parsing, group mapping, de-duplication, and fallback behavior.
+
+- [x] Add explicit assertions that discovered synthetic, forex, and commodity markets retain their correct groups.
