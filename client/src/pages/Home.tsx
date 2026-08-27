@@ -45,6 +45,7 @@ import {
   serializeAlertPreferences,
   updateAlertPreferences,
 } from "../../../shared/alertPreferences";
+import type { AiMarketSummary } from "../../../shared/aiSummary";
 import {
   Area,
   AreaChart,
@@ -106,6 +107,7 @@ export default function Home() {
 
   const queryInput = useMemo(() => ({ symbol, timeframe }), [symbol, timeframe]);
   const snapshotQuery = trpc.market.snapshot.useQuery(queryInput);
+  const aiSummaryQuery = trpc.market.aiSummary.useQuery(queryInput, { enabled: false, retry: 1 });
   const snapshot = snapshotQuery.data;
   const currentMarket = snapshot?.market ?? MARKETS.find((market) => market.symbol === symbol) ?? MARKETS[0];
 
@@ -348,6 +350,7 @@ export default function Home() {
 
             <div className="panel news-panel">
               <div className="panel-header compact-header"><div><div className="panel-kicker"><Zap className="h-3.5 w-3.5" /> Market context</div><h2>News & events</h2></div><button className="more-button" onClick={() => toast("News feed", { description: "Demo context only. Live feeds will be connected separately." })}><ExternalLink className="h-4 w-4" /></button></div>
+              <AiSummaryCard summary={aiSummaryQuery.data} isFetching={aiSummaryQuery.isFetching} error={aiSummaryQuery.error} onGenerate={() => aiSummaryQuery.refetch()} marketName={currentMarket.name} />
               <div className="news-list">{snapshot.news.map((item) => <article className="news-item" key={item.title}><div className={`news-tone ${getToneClass(item.tone)}`} /><div><div className="news-meta"><span>{item.source}</span><span>{item.time}</span></div><h3>{item.title}</h3><p>{item.summary}</p></div></article>)}</div>
               <div className="events-heading"><Clock3 className="h-3.5 w-3.5" /> Coming up</div>
               <div className="event-list">{snapshot.events.map((event) => <div className="event-row" key={`${event.time}-${event.event}`}><div className="event-time">{event.time}</div><div className="event-copy"><strong>{event.event}</strong><span>{event.region} · {event.note}</span></div><span className={`impact-tag impact-${event.impact}`}>{event.impact}</span></div>)}</div>
@@ -379,6 +382,18 @@ function IndicatorRow({ label, value, tone }: { label: string; value: string; to
 
 function AlertEditor({ alert, setAlert, currentMarket, onSave, onClose }: { alert: AlertPreferences; setAlert: React.Dispatch<React.SetStateAction<AlertPreferences>>; currentMarket: MarketDefinition; onSave: () => void; onClose: () => void }) {
   return <div className="alert-editor"><div className="editor-head"><span>Alert rule</span><button onClick={onClose} aria-label="Close alert editor"><X className="h-3.5 w-3.5" /></button></div><label className="switch-row"><span>Enable notification</span><button className={`switch ${alert.enabled ? "on" : ""}`} onClick={() => setAlert((current) => updateAlertPreferences(current, { enabled: !current.enabled }))} aria-pressed={alert.enabled}><span /></button></label><label><span>Signal bias</span><select value={alert.signal} onChange={(event) => setAlert((current) => updateAlertPreferences(current, { signal: event.target.value as AlertPreferences["signal"] }))}><option value="LONG">LONG</option><option value="SHORT">SHORT</option><option value="ANY">Any signal</option></select></label><label><span>Price {alert.thresholdDirection}</span><div className="threshold-input"><input type="number" value={alert.priceThreshold} step={currentMarket.precision > 3 ? "0.00001" : "0.01"} onChange={(event) => setAlert((current) => updateAlertPreferences(current, { priceThreshold: Number(event.target.value) }))} /><select value={alert.thresholdDirection} onChange={(event) => setAlert((current) => updateAlertPreferences(current, { thresholdDirection: event.target.value as AlertPreferences["thresholdDirection"] }))}><option value="above">above</option><option value="below">below</option></select></div></label><label><span>Delivery</span><select value={alert.channel} onChange={(event) => setAlert((current) => updateAlertPreferences(current, { channel: event.target.value as AlertPreferences["channel"] }))}><option value="in-app">In-app notification</option><option value="email">Email (future)</option></select></label><div className="editor-note"><Bell className="h-3.5 w-3.5" /> Demo mode stores this preference on this device. Live Deriv checks and delivery will be connected later.</div><button className="save-alert" onClick={onSave}><Check className="h-3.5 w-3.5" /> Save preference</button></div>;
+}
+
+function AiSummaryCard({ summary, isFetching, error, onGenerate, marketName }: { summary?: AiMarketSummary; isFetching: boolean; error: unknown; onGenerate: () => void; marketName: string }) {
+  const impactClass = summary?.impact ?? "limited";
+  return <div className={`ai-summary-card ${summary ? `impact-${impactClass}` : ""}`}>
+    <div className="ai-summary-head"><div className="ai-summary-title"><span className="ai-spark"><Sparkles className="h-3.5 w-3.5" /></span><div><div className="ai-label">AI event read</div><strong>{summary ? summary.headline : "Understand the event impact"}</strong></div></div>{summary ? <span className={`ai-impact-badge impact-${impactClass}`}>{summary.impact} · {summary.impactScore}/100</span> : null}</div>
+    {!summary && !isFetching && !error ? <><p className="ai-summary-intro">Generate a concise, asset-aware read on how the latest news and upcoming events may influence <strong>{marketName}</strong>.</p><button className="ai-generate-button" onClick={onGenerate}><Sparkles className="h-3.5 w-3.5" /> Analyze with AI</button></> : null}
+    {isFetching ? <div className="ai-loading"><span className="ai-loading-bar" /><span className="ai-loading-bar short" /><span className="ai-loading-copy">Reading the event tape for {marketName}…</span></div> : null}
+    {error ? <div className="ai-error"><CircleHelp className="h-3.5 w-3.5" /><span>AI summary is temporarily unavailable.</span><button onClick={onGenerate}>Try again</button></div> : null}
+    {summary && !isFetching ? <><p className="ai-summary-copy">{summary.summary}</p><div className="ai-summary-columns"><div><span className="ai-column-label">Potential catalysts</span>{summary.catalysts.map((item) => <span className="ai-bullet" key={item}><i className="ai-bullet-dot catalyst" />{item}</span>)}</div><div><span className="ai-column-label">Watch-outs</span>{summary.watchouts.map((item) => <span className="ai-bullet" key={item}><i className="ai-bullet-dot watchout" />{item}</span>)}</div></div><div className="ai-summary-footer"><span><Clock3 className="h-3 w-3" /> Horizon: {summary.horizon}</span><button onClick={onGenerate}><RefreshCw className="h-3 w-3" /> Refresh</button></div></> : null}
+    <div className="ai-disclosure"><Sparkles className="h-3 w-3" /> AI-generated context · not financial advice · grounded in the current demo snapshot</div>
+  </div>;
 }
 
 function ChartTooltipContent({ active, payload, label, precision }: { active?: boolean; payload?: Array<{ value?: number; dataKey?: string }>; label?: string; precision: number }) {

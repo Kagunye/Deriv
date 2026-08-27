@@ -4,6 +4,7 @@ import { getSessionCookieOptions } from "./_core/cookies";
 import { systemRouter } from "./_core/systemRouter";
 import { publicProcedure, router } from "./_core/trpc";
 import { buildMarketSnapshot } from "./marketAnalysis";
+import { generateMarketSummary } from "./aiSummary";
 import { MARKETS, TIMEFRAMES } from "../shared/marketAnalysis";
 
 export const appRouter = router({
@@ -26,6 +27,14 @@ export const appRouter = router({
         }),
       )
       .query(({ input }) => buildMarketSnapshot(input.symbol, input.timeframe)),
+    aiSummary: publicProcedure
+      .input(
+        z.object({
+          symbol: z.string().default(MARKETS[0].symbol),
+          timeframe: z.enum(TIMEFRAMES).default("1h"),
+        }),
+      )
+      .query(({ input }) => generateMarketSummary(input.symbol, input.timeframe)),
   }),
 });
 

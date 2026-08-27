@@ -10,10 +10,14 @@
 - [x] Add backend-ready data contracts and a safe demo-data boundary for future Deriv connectivity.
 - [x] Add unit tests covering dashboard data contracts and alert configuration behavior.
 - [x] Validate responsive visual quality, TypeScript, build, and tests.
-- [ ] Save a final checkpoint and deliver the completed project version.
+- [x] Save a final checkpoint and deliver the completed project version.
 
 ## Notes
 
 - Live Deriv / MetaTrader credentials from the attached source are not used in the web app.
 - Notification controls are implemented as a user-facing configuration experience; live delivery requires a future data/notification integration.
 - No trade execution is included. The platform is informational and educational only.
+
+- [x] Add an AI-powered news summary procedure that explains likely impact on the selected asset.
+- [x] Add the AI summary card to the market-news panel with loading, error, refresh, and demo-mode states.
+- [x] Add tests for selected-asset context and AI summary response handling.
