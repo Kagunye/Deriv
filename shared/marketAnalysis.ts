@@ -1,0 +1,191 @@
+export const MARKET_GROUPS = ["Synthetic indices", "Forex", "Commodities"] as const;
+export type MarketGroup = (typeof MARKET_GROUPS)[number];
+
+export const TIMEFRAMES = ["5m", "15m", "1h", "4h", "1D"] as const;
+export type Timeframe = (typeof TIMEFRAMES)[number];
+
+export type MarketDefinition = {
+  symbol: string;
+  name: string;
+  group: MarketGroup;
+  quote: string;
+  price: number;
+  change: number;
+  precision: number;
+  accent: string;
+};
+
+export const MARKETS: MarketDefinition[] = [
+  {
+    symbol: "Volatility 75 Index",
+    name: "Volatility 75",
+    group: "Synthetic indices",
+    quote: "V75",
+    price: 4821.65,
+    change: 1.84,
+    precision: 2,
+    accent: "violet",
+  },
+  {
+    symbol: "Crash 500 Index",
+    name: "Crash 500",
+    group: "Synthetic indices",
+    quote: "C500",
+    price: 731.92,
+    change: -0.64,
+    precision: 2,
+    accent: "coral",
+  },
+  {
+    symbol: "Boom 1000 Index",
+    name: "Boom 1000",
+    group: "Synthetic indices",
+    quote: "B1000",
+    price: 1298.4,
+    change: 0.92,
+    precision: 2,
+    accent: "lime",
+  },
+  {
+    symbol: "Step Index",
+    name: "Step Index",
+    group: "Synthetic indices",
+    quote: "STEP",
+    price: 923.18,
+    change: 0.28,
+    precision: 2,
+    accent: "blue",
+  },
+  {
+    symbol: "EURUSD",
+    name: "Euro / US Dollar",
+    group: "Forex",
+    quote: "EURUSD",
+    price: 1.08462,
+    change: 0.37,
+    precision: 5,
+    accent: "blue",
+  },
+  {
+    symbol: "GBPJPY",
+    name: "Sterling / Yen",
+    group: "Forex",
+    quote: "GBPJPY",
+    price: 192.46,
+    change: -0.18,
+    precision: 3,
+    accent: "coral",
+  },
+  {
+    symbol: "USDJPY",
+    name: "US Dollar / Yen",
+    group: "Forex",
+    quote: "USDJPY",
+    price: 147.21,
+    change: 0.12,
+    precision: 3,
+    accent: "lime",
+  },
+  {
+    symbol: "XAUUSD",
+    name: "Gold / US Dollar",
+    group: "Commodities",
+    quote: "XAUUSD",
+    price: 2384.8,
+    change: 0.73,
+    precision: 2,
+    accent: "gold",
+  },
+  {
+    symbol: "BRENT",
+    name: "Brent Crude Oil",
+    group: "Commodities",
+    quote: "BRENT",
+    price: 84.72,
+    change: -0.41,
+    precision: 2,
+    accent: "coral",
+  },
+];
+
+export type ChartPoint = {
+  time: string;
+  shortTime: string;
+  price: number;
+  ema9: number;
+  ema21: number;
+  vwap: number;
+  rsi: number;
+  volume: number;
+};
+
+export type Signal = {
+  direction: "LONG" | "SHORT" | "WAIT";
+  label: string;
+  confidence: number;
+  horizon: string;
+  entry: string;
+  target: string;
+  stop: string;
+  riskReward: string;
+  thesis: string;
+  checklist: string[];
+};
+
+export type IndicatorSummary = {
+  trend: string;
+  momentum: string;
+  volatility: string;
+  structure: string;
+  adx: number;
+  rsi: number;
+  atr: string;
+};
+
+export type NewsItem = {
+  source: string;
+  time: string;
+  title: string;
+  summary: string;
+  tone: "positive" | "neutral" | "caution";
+};
+
+export type EconomicEvent = {
+  time: string;
+  event: string;
+  region: string;
+  impact: "high" | "medium" | "low";
+  note: string;
+};
+
+export type MarketSnapshot = {
+  demoMode: true;
+  generatedAt: string;
+  market: MarketDefinition;
+  timeframe: Timeframe;
+  chart: ChartPoint[];
+  signal: Signal;
+  indicators: IndicatorSummary;
+  news: NewsItem[];
+  events: EconomicEvent[];
+};
+
+export type AlertPreferences = {
+  enabled: boolean;
+  market: string;
+  signal: "LONG" | "SHORT" | "ANY";
+  priceThreshold: number;
+  thresholdDirection: "above" | "below";
+  channel: "in-app" | "email";
+};
+
+export function findMarket(symbol: string) {
+  return MARKETS.find((market) => market.symbol === symbol) ?? MARKETS[0];
+}
+
+export function formatPrice(value: number, precision: number) {
+  return value.toLocaleString("en-US", {
+    minimumFractionDigits: precision,
+    maximumFractionDigits: precision,
+  });
+}

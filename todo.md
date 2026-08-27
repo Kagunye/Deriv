@@ -1,0 +1,19 @@
+# Project TODO
+
+- [x] Establish the Deriv Analysis Platform shell with persistent navigation and responsive dashboard layout.
+- [x] Add an interactive market selector covering synthetic indices, forex pairs, and commodities from the supplied specification.
+- [x] Add timeframe controls and a responsive price-chart visualization with technical indicator overlays.
+- [x] Add clear signal cards with directional bias, confidence, entry context, targets, and risk notes.
+- [x] Add market-news and economic-event context for the selected market.
+- [x] Add an always-visible demo-mode badge and transparent risk disclaimer.
+- [x] Add an alert configuration flow for signal and price-threshold notifications.
+- [x] Add backend-ready data contracts and a safe demo-data boundary for future Deriv connectivity.
+- [x] Add unit tests covering dashboard data contracts and alert configuration behavior.
+- [x] Validate responsive visual quality, TypeScript, build, and tests.
+- [ ] Save a final checkpoint and deliver the completed project version.
+
+## Notes
+
+- Live Deriv / MetaTrader credentials from the attached source are not used in the web app.
+- Notification controls are implemented as a user-facing configuration experience; live delivery requires a future data/notification integration.
+- No trade execution is included. The platform is informational and educational only.

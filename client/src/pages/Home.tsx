@@ -1,33 +1,388 @@
-import { useAuth } from "@/_core/hooks/useAuth";
-import { Button } from "@/components/ui/button";
-import { Loader2 } from "lucide-react";
-import { Streamdown } from 'streamdown';
+import { startLogin } from "@/const";
+import { trpc } from "@/lib/trpc";
+import {
+  Activity,
+  ArrowDownRight,
+  ArrowUpRight,
+  Bell,
+  BellRing,
+  BookOpen,
+  Check,
+  ChevronDown,
+  CircleHelp,
+  Clock3,
+  ExternalLink,
+  Gauge,
+  LineChart,
+  LockKeyhole,
+  Menu,
+  RefreshCw,
+  Settings2,
+  ShieldAlert,
+  SlidersHorizontal,
+  Sparkles,
+  Target,
+  TrendingDown,
+  TrendingUp,
+  UserRound,
+  X,
+  Zap,
+} from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { toast } from "sonner";
+import {
+  AlertPreferences,
+  formatPrice,
+  MarketDefinition,
+  MarketGroup,
+  MARKETS,
+  TIMEFRAMES,
+  Timeframe,
+} from "../../../shared/marketAnalysis";
+import {
+  ALERT_STORAGE_KEY,
+  parseAlertPreferences,
+  serializeAlertPreferences,
+  updateAlertPreferences,
+} from "../../../shared/alertPreferences";
+import {
+  Area,
+  AreaChart,
+  CartesianGrid,
+  Line,
+  ReferenceLine,
+  ResponsiveContainer,
+  Tooltip as ChartTooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
 
-/**
- * All content in this page are only for example, replace with your own feature implementation
- * When building pages, remember your instructions in Frontend Workflow, Frontend Best Practices, Design Guide and Common Pitfalls
- */
+const initialAlert: AlertPreferences = {
+  enabled: false,
+  market: MARKETS[0].symbol,
+  signal: "LONG",
+  priceThreshold: MARKETS[0].price,
+  thresholdDirection: "above",
+  channel: "in-app",
+};
+
+const navItems = [
+  { label: "Overview", icon: LineChart, active: true },
+  { label: "Watchlist", icon: Target, active: false },
+  { label: "Alerts", icon: Bell, active: false },
+];
+
+const groupLabels: Record<MarketGroup, string> = {
+  "Synthetic indices": "Synthetic indices",
+  Forex: "Forex majors",
+  Commodities: "Commodities",
+};
+
+function formatCompactPrice(value: number, precision: number) {
+  if (value >= 1000) return `${(value / 1000).toFixed(1)}k`;
+  return value.toFixed(Math.min(precision, 4));
+}
+
+function getToneClass(tone: "positive" | "neutral" | "caution") {
+  if (tone === "positive") return "tone-positive";
+  if (tone === "caution") return "tone-caution";
+  return "tone-neutral";
+}
+
+function getMarketInitials(market: MarketDefinition) {
+  if (market.symbol === "XAUUSD") return "AU";
+  if (market.group === "Synthetic indices") return market.quote.slice(0, 2);
+  return market.quote.slice(0, 2);
+}
+
 export default function Home() {
-  // The useAuth hook provides authentication state.
-  // To implement login/logout, call logout(), or start login from an event
-  // handler: onClick={() => startLogin()} (imported from "@/const"). Never call
-  // startLogin() during render (no href={startLogin()}) — it mints a one-time
-  // nonce cookie and must run only at the moment of navigation.
-  let { user, loading, error, isAuthenticated, logout } = useAuth();
+  const [symbol, setSymbol] = useState(MARKETS[0].symbol);
+  const [timeframe, setTimeframe] = useState<Timeframe>("1h");
+  const [activeNav, setActiveNav] = useState("Overview");
+  const [alertOpen, setAlertOpen] = useState(false);
+  const [alert, setAlert] = useState<AlertPreferences>(initialAlert);
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [lastRefreshed, setLastRefreshed] = useState("just now");
 
-  // If theme is switchable in App.tsx, we can implement theme toggling like this:
-  // const { theme, toggleTheme } = useTheme();
+  const queryInput = useMemo(() => ({ symbol, timeframe }), [symbol, timeframe]);
+  const snapshotQuery = trpc.market.snapshot.useQuery(queryInput);
+  const snapshot = snapshotQuery.data;
+  const currentMarket = snapshot?.market ?? MARKETS.find((market) => market.symbol === symbol) ?? MARKETS[0];
+
+  useEffect(() => {
+    const saved = parseAlertPreferences(window.localStorage.getItem(ALERT_STORAGE_KEY));
+    if (saved) setAlert(saved);
+  }, []);
+
+  useEffect(() => {
+    setAlert((current) => updateAlertPreferences(current, { market: symbol, priceThreshold: current.market === symbol ? current.priceThreshold : currentMarket.price }));
+  }, [currentMarket.price, symbol]);
+
+  useEffect(() => {
+    if (!snapshotQuery.isFetching) setLastRefreshed("just now");
+  }, [snapshotQuery.isFetching, symbol, timeframe]);
+
+  const chartDomain = useMemo(() => {
+    const chart = snapshot?.chart ?? [];
+    if (!chart.length) return [0, 1];
+    const values = chart.map((point) => point.price);
+    const min = Math.min(...values);
+    const max = Math.max(...values);
+    const pad = Math.max((max - min) * 0.38, currentMarket.price * 0.00042);
+    return [min - pad, max + pad];
+  }, [currentMarket.price, snapshot?.chart]);
+
+  const handleMarketChange = (nextSymbol: string) => {
+    setSymbol(nextSymbol);
+    setAlertOpen(false);
+  };
+
+  const handleSaveAlert = () => {
+    const nextAlert = updateAlertPreferences(alert, { market: symbol });
+    setAlert(nextAlert);
+    window.localStorage.setItem(ALERT_STORAGE_KEY, serializeAlertPreferences(nextAlert));
+    setAlertOpen(false);
+    toast.success(nextAlert.enabled ? "Alert preference saved" : "Alert preference paused", {
+      description: "Stored locally for this demo workspace.",
+    });
+  };
+
+  const handleTestAlert = () => {
+    toast("Demo alert preview", {
+      description: `${currentMarket.name} is ${snapshot?.signal.direction ?? "LONG"} with ${snapshot?.signal.confidence ?? 78}% confidence.`,
+      icon: <BellRing className="h-4 w-4" />,
+    });
+  };
+
+  const handleRefresh = () => {
+    snapshotQuery.refetch();
+    setLastRefreshed("refreshing");
+  };
+
+  const groupedMarkets = (Object.keys(groupLabels) as MarketGroup[]).map((group) => ({
+    group,
+    markets: MARKETS.filter((market) => market.group === group),
+  }));
+
+  if (!snapshot) {
+    return (
+      <div className="app-shell loading-shell">
+        <div className="loading-mark"><Activity className="h-5 w-5" /></div>
+        <p>Preparing your market workspace…</p>
+      </div>
+    );
+  }
+
+  const { signal, indicators } = snapshot;
+  const isLong = signal.direction === "LONG";
+  const isShort = signal.direction === "SHORT";
 
   return (
-    <div className="min-h-screen flex flex-col">
-      <main>
-        {/* Example: lucide-react for icons */}
-        <Loader2 className="animate-spin" />
-        Example Page
-        {/* Example: Streamdown for markdown rendering */}
-        <Streamdown>Any **markdown** content</Streamdown>
-        <Button variant="default">Example Button</Button>
+    <div className="app-shell">
+      <aside className={`app-sidebar ${mobileNavOpen ? "mobile-open" : ""}`}>
+        <div className="brand-lockup">
+          <div className="brand-mark"><span>DA</span></div>
+          <div>
+            <p className="brand-name">Deriv<span>scope</span></p>
+            <p className="brand-caption">Analysis workspace</p>
+          </div>
+          <button className="mobile-close" onClick={() => setMobileNavOpen(false)} aria-label="Close navigation"><X className="h-4 w-4" /></button>
+        </div>
+
+        <div className="sidebar-section-label">Workspace</div>
+        <nav className="sidebar-nav" aria-label="Primary navigation">
+          {navItems.map(({ label, icon: Icon, active }) => (
+            <button
+              key={label}
+              className={`sidebar-nav-item ${activeNav === label && active ? "active" : ""}`}
+              onClick={() => {
+                setActiveNav(label);
+                if (label !== "Overview") toast(`${label} view is coming next`, { description: "This prototype keeps the focus on the analysis workspace." });
+                setMobileNavOpen(false);
+              }}
+            >
+              <Icon className="h-[17px] w-[17px]" />
+              <span>{label}</span>
+              {label === "Alerts" && alert.enabled ? <span className="nav-dot" /> : null}
+            </button>
+          ))}
+        </nav>
+
+        <div className="sidebar-section-label sidebar-section-spaced">Tools</div>
+        <nav className="sidebar-nav">
+          <button className="sidebar-nav-item" onClick={() => toast("Playbook opened", { description: "A guided technical-analysis playbook is planned for the next release." })}>
+            <BookOpen className="h-[17px] w-[17px]" />
+            <span>Signal playbook</span>
+          </button>
+          <button className="sidebar-nav-item" onClick={() => setAlertOpen(true)}>
+            <SlidersHorizontal className="h-[17px] w-[17px]" />
+            <span>Alert rules</span>
+          </button>
+        </nav>
+
+        <div className="sidebar-bottom">
+          <div className="side-note">
+            <div className="side-note-icon"><ShieldAlert className="h-4 w-4" /></div>
+            <div>
+              <p className="side-note-title">Risk-aware by design</p>
+              <p className="side-note-copy">Signals are context, not instructions.</p>
+            </div>
+          </div>
+          <button className="account-row" onClick={() => startLogin()}>
+            <div className="account-avatar"><UserRound className="h-4 w-4" /></div>
+            <div className="account-copy"><span>Sign in</span><small>Sync watchlists</small></div>
+            <ChevronDown className="h-4 w-4 ml-auto" />
+          </button>
+        </div>
+      </aside>
+
+      {mobileNavOpen ? <button className="mobile-scrim" onClick={() => setMobileNavOpen(false)} aria-label="Close navigation" /> : null}
+
+      <main className="workspace">
+        <header className="topbar">
+          <div className="topbar-left">
+            <button className="mobile-menu" onClick={() => setMobileNavOpen(true)} aria-label="Open navigation"><Menu className="h-5 w-5" /></button>
+            <div>
+              <p className="eyebrow">MARKET INTELLIGENCE / 01</p>
+              <h1>Good morning, trader<span className="title-dot">.</span></h1>
+            </div>
+          </div>
+          <div className="topbar-actions">
+            <div className="demo-pill"><span className="pulse-dot" /> Demo data <span className="pill-divider" /> <span className="pill-status">Live UI</span></div>
+            <button className="icon-button" onClick={() => toast("Workspace settings", { description: "Theme and connector settings will live here." })} aria-label="Workspace settings"><Settings2 className="h-[17px] w-[17px]" /></button>
+            <button className="avatar-button" onClick={() => startLogin()} aria-label="Sign in"><span>JD</span></button>
+          </div>
+        </header>
+
+        <div className="demo-banner">
+          <div className="banner-icon"><Sparkles className="h-4 w-4" /></div>
+          <div><strong>Demo mode is on.</strong> Prices, signals, news, and events are illustrative. Connect a Deriv data source to use live market context.</div>
+          <button className="banner-link" onClick={() => toast("Live connection", { description: "The adapter boundary is ready for a future secure Deriv connection." })}>How it works <ExternalLink className="h-3.5 w-3.5" /></button>
+        </div>
+
+        <section className="market-hero">
+          <div className="market-selector-block">
+            <div className="selector-label"><span className={`market-dot ${currentMarket.accent}`} /> Selected market</div>
+            <div className="market-select-wrap">
+              <select value={symbol} onChange={(event) => handleMarketChange(event.target.value)} aria-label="Select a market">
+                {groupedMarkets.map(({ group, markets }) => (
+                  <optgroup key={group} label={groupLabels[group]}>
+                    {markets.map((market) => <option key={market.symbol} value={market.symbol}>{market.name} · {market.quote}</option>)}
+                  </optgroup>
+                ))}
+              </select>
+              <ChevronDown className="select-chevron h-4 w-4" />
+            </div>
+            <p className="market-subtitle">{currentMarket.symbol} <span className="subtle-divider">/</span> {currentMarket.group}</p>
+          </div>
+          <div className="hero-price">
+            <div className="hero-price-label">Indicative price <span className="price-live-dot" /></div>
+            <div className="hero-price-value">{formatPrice(currentMarket.price, currentMarket.precision)}</div>
+            <div className={`hero-price-change ${currentMarket.change >= 0 ? "positive" : "negative"}`}>
+              {currentMarket.change >= 0 ? <ArrowUpRight className="h-4 w-4" /> : <ArrowDownRight className="h-4 w-4" />}
+              {Math.abs(currentMarket.change).toFixed(2)}% <span>today</span>
+            </div>
+          </div>
+          <div className="hero-meta">
+            <div className="hero-meta-item"><span>Last refresh</span><strong>{lastRefreshed}</strong></div>
+            <button className="refresh-button" onClick={handleRefresh} disabled={snapshotQuery.isFetching}><RefreshCw className={`h-4 w-4 ${snapshotQuery.isFetching ? "spin" : ""}`} /> Refresh</button>
+          </div>
+        </section>
+
+        <section className="metric-grid">
+          <div className="metric-card metric-card-accent"><div className="metric-label">Composite signal</div><div className="metric-value accent-value">{signal.direction}</div><div className="metric-foot"><span className="metric-icon"><Zap className="h-3.5 w-3.5" /></span>{signal.confidence}% confidence <span className="metric-foot-muted">· {signal.horizon}</span></div></div>
+          <div className="metric-card"><div className="metric-label">Trend alignment</div><div className="metric-value">{indicators.adx} <span className="metric-unit">ADX</span></div><div className="metric-foot"><span className="status-dot green" />{indicators.trend}</div></div>
+          <div className="metric-card"><div className="metric-label">Momentum</div><div className="metric-value">{indicators.rsi} <span className="metric-unit">RSI</span></div><div className="metric-foot"><span className="status-dot yellow" />{indicators.momentum} · 14 period</div></div>
+          <div className="metric-card"><div className="metric-label">Volatility regime</div><div className="metric-value">{indicators.atr}</div><div className="metric-foot"><span className="status-dot coral" />{indicators.volatility} · ATR</div></div>
+        </section>
+
+        <section className="analysis-layout">
+          <div className="primary-column">
+            <div className="panel chart-panel">
+              <div className="panel-header chart-header">
+                <div><div className="panel-kicker"><LineChart className="h-3.5 w-3.5" /> Price action</div><h2>{currentMarket.name} <span className="muted-slash">/</span> {timeframe}</h2></div>
+                <div className="timeframe-tabs" role="tablist" aria-label="Chart timeframe">
+                  {TIMEFRAMES.map((option) => <button key={option} className={timeframe === option ? "selected" : ""} onClick={() => setTimeframe(option)} role="tab" aria-selected={timeframe === option}>{option}</button>)}
+                </div>
+              </div>
+              <div className="chart-legend"><span><i className="legend-line price-line" /> Price</span><span><i className="legend-line ema-fast" /> EMA 9</span><span><i className="legend-line ema-slow" /> EMA 21</span><span><i className="legend-line vwap-line" /> VWAP</span></div>
+              <div className="chart-wrap">
+                <ResponsiveContainer width="100%" height="100%">
+                  <AreaChart data={snapshot.chart} margin={{ top: 14, right: 6, left: -14, bottom: 0 }}>
+                    <defs>
+                      <linearGradient id="priceFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#7d6cff" stopOpacity={0.22} /><stop offset="100%" stopColor="#7d6cff" stopOpacity={0.01} /></linearGradient>
+                    </defs>
+                    <CartesianGrid stroke="#ece9e2" strokeDasharray="2 5" vertical={false} />
+                    <XAxis dataKey="shortTime" axisLine={false} tickLine={false} tick={{ fill: "#96918a", fontSize: 10, fontFamily: "DM Mono" }} interval={8} dy={9} />
+                    <YAxis domain={chartDomain as [number, number]} axisLine={false} tickLine={false} tick={{ fill: "#96918a", fontSize: 10, fontFamily: "DM Mono" }} tickFormatter={(value) => formatCompactPrice(Number(value), currentMarket.precision)} width={54} />
+                    <ReferenceLine y={currentMarket.price} stroke="#c7c1b8" strokeDasharray="4 5" />
+                    <ChartTooltip content={<ChartTooltipContent precision={currentMarket.precision} />} cursor={{ stroke: "#bab4aa", strokeDasharray: "4 4" }} />
+                    <Area type="monotone" dataKey="price" stroke="#7564f4" strokeWidth={2.2} fill="url(#priceFill)" activeDot={{ r: 4, fill: "#7564f4", stroke: "#fff", strokeWidth: 2 }} />
+                    <Line type="monotone" dataKey="ema9" stroke="#b3ed62" strokeWidth={1.5} dot={false} />
+                    <Line type="monotone" dataKey="ema21" stroke="#efaa67" strokeWidth={1.5} dot={false} />
+                    <Line type="monotone" dataKey="vwap" stroke="#a9a4bd" strokeWidth={1.2} strokeDasharray="5 4" dot={false} />
+                  </AreaChart>
+                </ResponsiveContainer>
+              </div>
+              <div className="chart-footer"><span><span className="green-bar" /> Above VWAP</span><span><span className="orange-bar" /> Volatility {indicators.atr}</span><span className="chart-footer-right">Source: demo snapshot · {new Date(snapshot.generatedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</span></div>
+            </div>
+
+            <div className="panel signal-panel">
+              <div className="panel-header signal-header"><div><div className="panel-kicker"><Gauge className="h-3.5 w-3.5" /> Signal engine</div><h2>Actionable context</h2></div><div className="signal-confidence"><span className="confidence-ring" style={{ background: `conic-gradient(#b8ed63 ${signal.confidence * 3.6}deg, #e9e7df 0deg)` }}><span>{signal.confidence}</span></span><small>confidence</small></div></div>
+              <div className="signal-main">
+                <div className={`signal-bias ${isLong ? "long" : isShort ? "short" : "wait"}`}><div className="signal-bias-icon">{isLong ? <TrendingUp className="h-6 w-6" /> : isShort ? <TrendingDown className="h-6 w-6" /> : <Activity className="h-6 w-6" />}</div><div><span>Directional bias</span><strong>{signal.direction}</strong><small>{signal.label}</small></div></div>
+                <div className="signal-thesis"><span>Read on the setup</span><p>{signal.thesis}</p></div>
+              </div>
+              <div className="signal-details-grid"><div><span>Entry context</span><strong>{signal.entry}</strong></div><div><span>Target zone</span><strong className="target-text">{signal.target}</strong></div><div><span>Risk stop</span><strong className="risk-text">{signal.stop}</strong></div><div><span>Risk / reward</span><strong>{signal.riskReward}</strong></div></div>
+              <div className="checklist"><span className="checklist-title">Confirmation checklist</span>{signal.checklist.map((item) => <div className="check-item" key={item}><span><Check className="h-3 w-3" /></span>{item}</div>)}</div>
+              <div className="risk-note"><ShieldAlert className="h-4 w-4" /><span><strong>Risk note</strong> — A high-confidence read can still fail. Define risk before entry and avoid increasing size to recover losses.</span></div>
+            </div>
+          </div>
+
+          <aside className="secondary-column">
+            <div className="panel indicator-panel">
+              <div className="panel-header compact-header"><div><div className="panel-kicker"><Activity className="h-3.5 w-3.5" /> Technicals</div><h2>Indicator readout</h2></div><button className="more-button" onClick={() => toast("Indicator details", { description: "The next release will expose full indicator settings." })}><CircleHelp className="h-4 w-4" /></button></div>
+              <div className="indicator-list"><IndicatorRow label="Trend" value={indicators.trend} tone="green" /><IndicatorRow label="Structure" value={indicators.structure} tone="violet" /><IndicatorRow label="Momentum" value={indicators.momentum} tone="yellow" /><IndicatorRow label="Volatility" value={indicators.volatility} tone="coral" /></div>
+              <div className="indicator-note"><LockKeyhole className="h-3.5 w-3.5" /> Multi-factor view · {timeframeLabels(timeframe)}</div>
+            </div>
+
+            <div className="panel news-panel">
+              <div className="panel-header compact-header"><div><div className="panel-kicker"><Zap className="h-3.5 w-3.5" /> Market context</div><h2>News & events</h2></div><button className="more-button" onClick={() => toast("News feed", { description: "Demo context only. Live feeds will be connected separately." })}><ExternalLink className="h-4 w-4" /></button></div>
+              <div className="news-list">{snapshot.news.map((item) => <article className="news-item" key={item.title}><div className={`news-tone ${getToneClass(item.tone)}`} /><div><div className="news-meta"><span>{item.source}</span><span>{item.time}</span></div><h3>{item.title}</h3><p>{item.summary}</p></div></article>)}</div>
+              <div className="events-heading"><Clock3 className="h-3.5 w-3.5" /> Coming up</div>
+              <div className="event-list">{snapshot.events.map((event) => <div className="event-row" key={`${event.time}-${event.event}`}><div className="event-time">{event.time}</div><div className="event-copy"><strong>{event.event}</strong><span>{event.region} · {event.note}</span></div><span className={`impact-tag impact-${event.impact}`}>{event.impact}</span></div>)}</div>
+            </div>
+
+            <div className={`panel alert-panel ${alert.enabled ? "alert-enabled" : ""}`}>
+              <div className="alert-panel-header"><div className="alert-bell"><Bell className="h-4 w-4" /></div><div><div className="panel-kicker">Stay in the loop</div><h2>{alert.enabled ? "Alert is armed" : "Set an alert"}</h2></div><button className="more-button" onClick={() => setAlertOpen(!alertOpen)}><Settings2 className="h-4 w-4" /></button></div>
+              {alert.enabled ? <div className="armed-copy">Watching <strong>{currentMarket.name}</strong> for a {alert.signal === "ANY" ? "signal" : alert.signal.toLowerCase()} setup {alert.thresholdDirection} <strong>{formatPrice(alert.priceThreshold, currentMarket.precision)}</strong>.</div> : <p className="alert-copy">Get a notification when this market matches your signal or price condition.</p>}
+              <div className="alert-actions"><button className="alert-primary" onClick={() => setAlertOpen(true)}>{alert.enabled ? "Edit alert" : "Configure alert"} <ArrowUpRight className="h-3.5 w-3.5" /></button><button className="alert-test" onClick={handleTestAlert}><BellRing className="h-3.5 w-3.5" /> Test</button></div>
+              {alertOpen ? <AlertEditor alert={alert} setAlert={setAlert} currentMarket={currentMarket} onSave={handleSaveAlert} onClose={() => setAlertOpen(false)} /> : null}
+            </div>
+          </aside>
+        </section>
+
+        <footer className="risk-footer"><div className="risk-footer-icon"><ShieldAlert className="h-4 w-4" /></div><div><strong>Risk disclaimer</strong><span>Derivscope is an informational analysis tool, not financial advice. Demo outputs are illustrative and do not guarantee future results. Trading derivatives carries a high level of risk; only trade with funds you can afford to lose.</span></div><span className="footer-badge">Educational use only</span></footer>
       </main>
     </div>
   );
+}
+
+function timeframeLabels(timeframe: Timeframe) {
+  const labels: Record<Timeframe, string> = { "5m": "5 minute", "15m": "15 minute", "1h": "1 hour", "4h": "4 hour", "1D": "daily" };
+  return labels[timeframe];
+}
+
+function IndicatorRow({ label, value, tone }: { label: string; value: string; tone: string }) {
+  return <div className="indicator-row"><span>{label}</span><div><i className={`status-dot ${tone}`} /> <strong>{value}</strong></div></div>;
+}
+
+function AlertEditor({ alert, setAlert, currentMarket, onSave, onClose }: { alert: AlertPreferences; setAlert: React.Dispatch<React.SetStateAction<AlertPreferences>>; currentMarket: MarketDefinition; onSave: () => void; onClose: () => void }) {
+  return <div className="alert-editor"><div className="editor-head"><span>Alert rule</span><button onClick={onClose} aria-label="Close alert editor"><X className="h-3.5 w-3.5" /></button></div><label className="switch-row"><span>Enable notification</span><button className={`switch ${alert.enabled ? "on" : ""}`} onClick={() => setAlert((current) => updateAlertPreferences(current, { enabled: !current.enabled }))} aria-pressed={alert.enabled}><span /></button></label><label><span>Signal bias</span><select value={alert.signal} onChange={(event) => setAlert((current) => updateAlertPreferences(current, { signal: event.target.value as AlertPreferences["signal"] }))}><option value="LONG">LONG</option><option value="SHORT">SHORT</option><option value="ANY">Any signal</option></select></label><label><span>Price {alert.thresholdDirection}</span><div className="threshold-input"><input type="number" value={alert.priceThreshold} step={currentMarket.precision > 3 ? "0.00001" : "0.01"} onChange={(event) => setAlert((current) => updateAlertPreferences(current, { priceThreshold: Number(event.target.value) }))} /><select value={alert.thresholdDirection} onChange={(event) => setAlert((current) => updateAlertPreferences(current, { thresholdDirection: event.target.value as AlertPreferences["thresholdDirection"] }))}><option value="above">above</option><option value="below">below</option></select></div></label><label><span>Delivery</span><select value={alert.channel} onChange={(event) => setAlert((current) => updateAlertPreferences(current, { channel: event.target.value as AlertPreferences["channel"] }))}><option value="in-app">In-app notification</option><option value="email">Email (future)</option></select></label><div className="editor-note"><Bell className="h-3.5 w-3.5" /> Demo mode stores this preference on this device. Live Deriv checks and delivery will be connected later.</div><button className="save-alert" onClick={onSave}><Check className="h-3.5 w-3.5" /> Save preference</button></div>;
+}
+
+function ChartTooltipContent({ active, payload, label, precision }: { active?: boolean; payload?: Array<{ value?: number; dataKey?: string }>; label?: string; precision: number }) {
+  if (!active || !payload?.length) return null;
+  const price = payload.find((item) => item.dataKey === "price")?.value;
+  return <div className="chart-tooltip"><span>{label}</span><strong>{typeof price === "number" ? price.toFixed(precision) : "—"}</strong><small>Demo snapshot</small></div>;
 }
