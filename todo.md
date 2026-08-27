@@ -29,3 +29,12 @@
 - [x] Make signal outputs explicit with Entry, TP, SL, strength, and advice fields.
 - [x] Refine the signal card labels and advice presentation for rapid reading.
 - [x] Add tests covering explicit TP/SL/entry and advice output for long and short signals.
+
+- [x] Add a transparent, deterministic demo signal-history contract with entries, outcomes, and result metadata.
+- [x] Add history accuracy calculations and selected-market filtering.
+- [x] Build a Signal History section showing prior entry, TP, SL, outcome, strength, and accuracy.
+- [x] Add tests for history calculations, outcome counts, and market filtering.
+
+- [x] Make demo signal-history timestamps deterministic across identical inputs.
+- [x] Add explicit Signal History error and empty states.
+- [x] Add procedure-level selected-market filtering coverage and history failure-state coverage.

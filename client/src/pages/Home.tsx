@@ -47,6 +47,8 @@ import {
   updateAlertPreferences,
 } from "../../../shared/alertPreferences";
 import type { AiMarketSummary } from "../../../shared/aiSummary";
+import { getSignalHistoryViewState } from "../../../shared/signalHistory";
+import type { SignalHistory } from "../../../shared/signalHistory";
 import { scoreAndSortEvents } from "../../../shared/eventScoring";
 import {
   Area,
@@ -110,7 +112,9 @@ export default function Home() {
   const [lastRefreshed, setLastRefreshed] = useState("just now");
 
   const queryInput = useMemo(() => ({ symbol, timeframe }), [symbol, timeframe]);
+  const historyInput = useMemo(() => ({ symbol }), [symbol]);
   const snapshotQuery = trpc.market.snapshot.useQuery(queryInput);
+  const historyQuery = trpc.market.history.useQuery(historyInput);
   const aiSummaryQuery = trpc.market.aiSummary.useQuery(queryInput, { enabled: false, retry: 1 });
   const snapshot = snapshotQuery.data;
   const currentMarket = snapshot?.market ?? MARKETS.find((market) => market.symbol === symbol) ?? MARKETS[0];
@@ -371,10 +375,34 @@ export default function Home() {
           </aside>
         </section>
 
+        <SignalHistoryPanel history={historyQuery.data} marketName={currentMarket.name} isLoading={historyQuery.isLoading} hasError={Boolean(historyQuery.error)} onRetry={() => historyQuery.refetch()} />
+
         <footer className="risk-footer"><div className="risk-footer-icon"><ShieldAlert className="h-4 w-4" /></div><div><strong>Risk disclaimer</strong><span>Derivscope is an informational analysis tool, not financial advice. Demo outputs are illustrative and do not guarantee future results. Trading derivatives carries a high level of risk; only trade with funds you can afford to lose.</span></div><span className="footer-badge">Educational use only</span></footer>
       </main>
     </div>
   );
+}
+
+function SignalHistoryPanel({ history, marketName, isLoading, hasError, onRetry }: { history?: SignalHistory; marketName: string; isLoading: boolean; hasError: boolean; onRetry: () => void }) {
+  const viewState = getSignalHistoryViewState({ isLoading, hasError, history });
+  return <section className="panel history-panel">
+    <div className="panel-header history-header"><div><div className="panel-kicker"><BookOpen className="h-3.5 w-3.5" /> Signal history</div><h2>Past signal review</h2><p>Review prior demo signals for {marketName}; accuracy is descriptive, not predictive.</p></div><span className="history-demo-chip">Demo backfill</span></div>
+    {viewState === "loading" ? <div className="history-loading">Loading prior signal records…</div> : viewState === "error" ? <div className="history-state"><CircleHelp className="h-4 w-4" /><div><strong>History is temporarily unavailable.</strong><span>Try loading the demo records again.</span></div><button onClick={onRetry}>Retry</button></div> : viewState === "empty" ? <div className="history-state"><BookOpen className="h-4 w-4" /><div><strong>No prior signals yet.</strong><span>Historical outcomes will appear after the first completed signal.</span></div></div> : <>
+      <div className="history-summary"><div className="history-accuracy"><span>Historical accuracy</span><strong>{history!.accuracy}%</strong><small>{history!.wins} wins · {history!.losses} losses · {history!.open} open</small></div><div className="history-stat"><span>Reviewed</span><strong>{history!.total}</strong><small>signals</small></div><div className="history-stat"><span>Avg result</span><strong>{formatResultR(history!.records)}</strong><small>closed R</small></div><div className="history-note"><ShieldAlert className="h-3.5 w-3.5" /><span>Demo outcomes are illustrative. Live history will be calculated from connected market data.</span></div></div>
+      <div className="history-table" role="table" aria-label={`Signal history for ${marketName}`}><div className="history-row history-head" role="row"><span>Signal</span><span>Entry</span><span>TP</span><span>SL</span><span>Strength</span><span>Outcome</span><span>Result</span></div>{history!.records.map((record) => <div className="history-row" role="row" key={record.id}><div className="history-signal"><strong className={record.direction === "LONG" ? "long-text" : "short-text"}>{record.direction}</strong><span>{formatHistoryDate(record.closedAt)} · {record.timeframe}</span></div><span>{record.entry}</span><span className="target-text">{record.takeProfit}</span><span className="risk-text">{record.stopLoss}</span><span className="history-strength">{record.strength}%</span><span className={`history-outcome outcome-${record.outcome === "TP hit" ? "win" : record.outcome === "SL hit" ? "loss" : "open"}`}>{record.outcome}</span><span className={record.resultR !== null && record.resultR > 0 ? "long-text" : record.resultR !== null && record.resultR < 0 ? "short-text" : "muted-text"}>{record.resultR === null ? "—" : `${record.resultR > 0 ? "+" : ""}${record.resultR.toFixed(1)}R`}</span></div>)}</div>
+    </>}
+  </section>;
+}
+
+function formatHistoryDate(value: string) {
+  return new Date(value).toLocaleDateString([], { month: "short", day: "numeric" });
+}
+
+function formatResultR(records: SignalHistory["records"]) {
+  const closed = records.filter((record) => record.resultR !== null);
+  if (!closed.length) return "—";
+  const average = closed.reduce((sum, record) => sum + (record.resultR ?? 0), 0) / closed.length;
+  return `${average > 0 ? "+" : ""}${average.toFixed(1)}R`;
 }
 
 function timeframeLabels(timeframe: Timeframe) {

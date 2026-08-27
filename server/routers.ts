@@ -5,6 +5,7 @@ import { systemRouter } from "./_core/systemRouter";
 import { publicProcedure, router } from "./_core/trpc";
 import { buildMarketSnapshot } from "./marketAnalysis";
 import { generateMarketSummary } from "./aiSummary";
+import { buildSignalHistory } from "./signalHistory";
 import { MARKETS, TIMEFRAMES } from "../shared/marketAnalysis";
 
 export const appRouter = router({
@@ -35,6 +36,9 @@ export const appRouter = router({
         }),
       )
       .query(({ input }) => generateMarketSummary(input.symbol, input.timeframe)),
+    history: publicProcedure
+      .input(z.object({ symbol: z.string().default(MARKETS[0].symbol) }))
+      .query(({ input }) => buildSignalHistory(input.symbol)),
   }),
 });
 
