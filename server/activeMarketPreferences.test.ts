@@ -15,16 +15,18 @@ describe("active market preferences", () => {
   });
 
   it("keeps valid preferences and safely repairs unknown fields", () => {
-    expect(parseActiveMarketPreferences(JSON.stringify({ query: " EURUSD ", group: "Forex", sort: "change-desc" }))).toEqual({ query: " EURUSD ", group: "Forex", sort: "change-desc" });
-    expect(parseActiveMarketPreferences(JSON.stringify({ query: 42, group: "Crypto", sort: "random" }))).toEqual(DEFAULT_ACTIVE_MARKET_PREFERENCES);
+    expect(parseActiveMarketPreferences(JSON.stringify({ query: " EURUSD ", group: "Forex", sort: "change-desc", liveContractFilter: "SELL" }))).toEqual({ query: " EURUSD ", group: "Forex", sort: "change-desc", liveContractFilter: "SELL" });
+    expect(parseActiveMarketPreferences(JSON.stringify({ query: "EURUSD", group: "Forex", sort: "name-asc", liveContractFilter: "BUY" }))).toEqual({ query: "EURUSD", group: "Forex", sort: "name-asc", liveContractFilter: "BUY" });
+    expect(parseActiveMarketPreferences(JSON.stringify({ query: 42, group: "Crypto", sort: "random", liveContractFilter: "SHORT" }))).toEqual(DEFAULT_ACTIVE_MARKET_PREFERENCES);
   });
 
   it("round-trips preferences and caps oversized search text", () => {
-    const preferences = { query: "a".repeat(120), group: "Commodities" as const, sort: "price-desc" as const };
+    const preferences = { query: "a".repeat(120), group: "Commodities" as const, sort: "price-desc" as const, liveContractFilter: "SELL" as const };
     const parsed = parseActiveMarketPreferences(serializeActiveMarketPreferences(preferences));
     expect(parsed.query).toHaveLength(80);
     expect(parsed.group).toBe("Commodities");
     expect(parsed.sort).toBe("price-desc");
+    expect(parsed.liveContractFilter).toBe("SELL");
   });
 
   it("falls back safely when browser storage is blocked", () => {

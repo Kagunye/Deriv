@@ -99,3 +99,7 @@
 - [x] Add BUY/SELL/All contract-type filtering to the Live Signals board.
 - [x] Preserve strength ranking within filtered Live Signals results and add an empty state.
 - [x] Add filter helper tests and verify desktop/mobile UI, TypeScript, Vitest, and production build.
+
+- [x] Extend active-market local preferences to persist the selected Live Signals contract filter.
+- [x] Restore and update the Live Signals filter safely across normal, malformed, and blocked storage cases.
+- [x] Add persistence tests and verify TypeScript, Vitest, production build, and responsive behavior.
