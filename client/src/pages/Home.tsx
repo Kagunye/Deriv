@@ -4,6 +4,7 @@ import { connectDerivTickStream, discoverDerivActiveSymbols } from "@/lib/derivS
 import type { DerivStreamStatus } from "@/lib/derivStream";
 import { fallbackDiscoveredMarkets, filterAndSortDiscoveredMarkets, normalizeActiveSymbols } from "../../../shared/derivDiscovery";
 import type { ActiveMarketGroupFilter, ActiveMarketSort, DiscoveredMarket } from "../../../shared/derivDiscovery";
+import { ACTIVE_MARKET_PREFERENCES_STORAGE_KEY, readActiveMarketPreferences, writeActiveMarketPreferences } from "../../../shared/activeMarketPreferences";
 import {
   Activity,
   ArrowDownRight,
@@ -119,9 +120,10 @@ export default function Home() {
   const [alert, setAlert] = useState<AlertPreferences>(initialAlert);
   const [eventScoreFilter, setEventScoreFilter] = useState<"all" | "50" | "75">("all");
   const [eventSort, setEventSort] = useState<"high" | "low">("high");
-  const [marketQuery, setMarketQuery] = useState("");
-  const [marketGroupFilter, setMarketGroupFilter] = useState<ActiveMarketGroupFilter>("all");
-  const [marketSort, setMarketSort] = useState<ActiveMarketSort>("default");
+  const [storedMarketPreferences] = useState(() => readActiveMarketPreferences(typeof window === "undefined" ? null : () => window.localStorage.getItem(ACTIVE_MARKET_PREFERENCES_STORAGE_KEY)));
+  const [marketQuery, setMarketQuery] = useState(storedMarketPreferences.query);
+  const [marketGroupFilter, setMarketGroupFilter] = useState<ActiveMarketGroupFilter>(storedMarketPreferences.group);
+  const [marketSort, setMarketSort] = useState<ActiveMarketSort>(storedMarketPreferences.sort);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [lastRefreshed, setLastRefreshed] = useState("just now");
   const [liveAlerts, setLiveAlerts] = useState<BrowserAlert[]>([]);
@@ -157,6 +159,10 @@ export default function Home() {
   const isLiveConnected = liveFeedStatus === "connected";
   const aiEventScores = aiSummaryQuery.data?.eventScores;
   const visibleEvents = useMemo(() => snapshot ? scoreAndSortEvents(snapshot.events, aiEventScores, eventScoreFilter, eventSort) : [], [aiEventScores, eventScoreFilter, eventSort, snapshot]);
+
+  useEffect(() => {
+    writeActiveMarketPreferences({ query: marketQuery, group: marketGroupFilter, sort: marketSort }, typeof window === "undefined" ? null : (key, value) => window.localStorage.setItem(key, value));
+  }, [marketGroupFilter, marketQuery, marketSort]);
 
   useEffect(() => {
     const saved = parseAlertPreferences(window.localStorage.getItem(ALERT_STORAGE_KEY));
@@ -400,7 +406,7 @@ export default function Home() {
               <h2 id="market-finder-title">Find a market</h2>
               <p>Search by name, quote, or Deriv symbol, then narrow the live universe.</p>
             </div>
-            <span className="market-result-count">{filteredMarkets.length} of {availableMarkets.length} markets</span>
+            <div className="market-finder-meta"><span className="market-result-count">{filteredMarkets.length} of {availableMarkets.length} markets</span><span className="market-storage-note">Saved locally</span></div>
           </div>
           <div className="market-finder-controls">
             <label className="market-search-field">

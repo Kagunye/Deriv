@@ -84,3 +84,10 @@
 - [x] Add search, market-group filtering, and sort controls to the dynamically discovered active-symbol list.
 - [x] Add deterministic helper tests for active-symbol filtering and sorting behavior.
 - [x] Verify the controls on desktop and mobile, then run TypeScript, Vitest, and the production build.
+
+- [x] Define a versioned local-storage contract for active-symbol search, group, and sort preferences.
+- [x] Restore valid preferences safely on load and persist updates without disrupting the active-symbol finder.
+- [x] Add persistence tests and verify TypeScript, Vitest, production build, and responsive behavior.
+
+- [x] Guard active-market preference local-storage reads and writes against blocked or unavailable storage.
+- [x] Re-verify the persisted-preferences finder at a mobile viewport after the final implementation.
