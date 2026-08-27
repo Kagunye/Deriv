@@ -38,3 +38,11 @@ Selected-price audit on 2026-08-27: the selected-market hero uses the matching l
 Live-price alignment verification on 2026-08-27: once the public stream connected, the desktop browser preview showed `Live Deriv price`, a current quote of 6,304.99, `Live quote · Deriv`, and `Last live tick`; the selected active-market card showed the same 6,304.99 quote with `Live Deriv`. Mobile preview retained the existing fallback label at capture time while the connection state changed, and the responsive hero remained readable without overflow.
 
 Dynamic TP/SL verification on 2026-08-27: the Actionable context card and Live Signals board use the live quote as Entry when available, recalculate TP/SL directionally from that quote, and retain the demo snapshot levels during fallback. Desktop full-page preview showed the recalculated signal fields and live row levels; mobile preview showed `LIVE DERIV PRICE`, `Live quote · Deriv`, and a current quote with the market finder remaining readable.
+
+Deriv OHLC documentation review on 2026-08-27: the official `ticks_history` endpoint accepts the short symbol from `active_symbols`, `end: "latest"`, `count`, `granularity`, and `style: "candles"`; granularity values include 60 seconds and above, and `subscribe: 1` can stream updates. The response is the documented source for candle OHLC data used to compute ATR. Reference: https://developers.deriv.com/docs/data/ticks-history/
+
+ATR preview audit on 2026-08-27: initial load correctly keeps the selected signal on `Demo snapshot levels` until candle history has arrived. The app still renders the existing demo disclosure while the public OHLC stream is connecting, avoiding a false claim that ATR is live before sufficient candles are available.
+
+Live ATR browser verification on 2026-08-27: once the public Deriv candle stream settled, the selected signal showed Entry 6333.67, TP 6526.35, SL 6241.92, and `Live ATR · 91.75 risk distance`. The Live Signals row showed the same live price and levels, confirming quote/candle alignment. Initial fallback behavior remains visible before candles arrive.
+
+Mobile ATR verification on 2026-08-27: the live-feed banner, `LIVE DERIV PRICE`, current quote, and responsive market finder remain readable at 375px; the signal card’s two-column level layout remains configured to stack cleanly on mobile.

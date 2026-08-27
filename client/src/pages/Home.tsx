@@ -1,6 +1,6 @@
 import { startLogin } from "@/const";
 import { trpc } from "@/lib/trpc";
-import { connectDerivTickStream, discoverDerivActiveSymbols } from "@/lib/derivStream";
+import { connectDerivCandleStream, connectDerivTickStream, discoverDerivActiveSymbols } from "@/lib/derivStream";
 import type { DerivStreamStatus } from "@/lib/derivStream";
 import { fallbackDiscoveredMarkets, filterAndSortDiscoveredMarkets, normalizeActiveSymbols, resolveDiscoveredMarketPrice } from "../../../shared/derivDiscovery";
 import type { ActiveMarketGroupFilter, ActiveMarketSort, DiscoveredMarket } from "../../../shared/derivDiscovery";
@@ -39,7 +39,8 @@ import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import {
   AlertPreferences,
-  calculateDynamicSignalLevels,
+  applyLiveLevelsToSignal,
+  calculateAtr,
   formatPrice,
   MarketDefinition,
   MarketGroup,
@@ -56,7 +57,7 @@ import {
 import type { AiMarketSummary } from "../../../shared/aiSummary";
 import { getSignalHistoryViewState } from "../../../shared/signalHistory";
 import type { SignalHistory } from "../../../shared/signalHistory";
-import { countActiveLiveSignalFilters, filterLiveSignals, getLiveSignalFilterBadgeText } from "../../../shared/liveSignals";
+import { applyLiveLevelsToRow, countActiveLiveSignalFilters, filterLiveSignals, getLiveSignalFilterBadgeText } from "../../../shared/liveSignals";
 import type { LiveContractFilter, LiveSignalsSnapshot, LiveSignalRow } from "../../../shared/liveSignals";
 import { evaluateBrowserAlerts, LIVE_ALERTS_STORAGE_KEY, normalizeBrowserPermission, parseBrowserAlerts, serializeBrowserAlerts, upsertBrowserAlert } from "../../../shared/browserAlerts";
 import type { BrowserAlert, BrowserPermission } from "../../../shared/browserAlerts";
@@ -132,6 +133,7 @@ export default function Home() {
   const [liveAlerts, setLiveAlerts] = useState<BrowserAlert[]>([]);
   const [browserPermission, setBrowserPermission] = useState<BrowserPermission>("default");
   const [liveQuotes, setLiveQuotes] = useState<Record<string, { price: number; epoch: number }>>({});
+  const [liveAtrBySymbol, setLiveAtrBySymbol] = useState<Record<string, number>>({});
   const [liveFeedStatus, setLiveFeedStatus] = useState<DerivStreamStatus>("connecting");
   const [availableMarkets, setAvailableMarkets] = useState<DiscoveredMarket[]>(() => fallbackDiscoveredMarkets().markets);
   const [discoveryStatus, setDiscoveryStatus] = useState<DerivStreamStatus>("connecting");
@@ -151,11 +153,11 @@ export default function Home() {
         const liveQuote = liveQuotes[row.symbol];
         if (!liveQuote) return row;
         const precision = availableMarkets.find((market) => market.symbol === row.symbol)?.precision ?? 5;
-        const liveLevels = calculateDynamicSignalLevels(liveQuote.price, precision, row.direction);
-        return { ...row, currentPrice: liveQuote.price.toFixed(precision), entry: liveLevels?.entry ?? row.entry, takeProfit: liveLevels?.takeProfit ?? row.takeProfit, stopLoss: liveLevels?.stopLoss ?? row.stopLoss, updatedAt: new Date(liveQuote.epoch * 1000).toISOString() };
+        const liveRow = applyLiveLevelsToRow(row, liveQuote.price, precision, liveAtrBySymbol[row.symbol]);
+        return { ...liveRow, updatedAt: new Date(liveQuote.epoch * 1000).toISOString() };
       }),
     };
-  }, [availableMarkets, liveFeedStatus, liveQuotes, liveSignalsQuery.data]);
+  }, [availableMarkets, liveAtrBySymbol, liveFeedStatus, liveQuotes, liveSignalsQuery.data]);
   const aiSummaryQuery = trpc.market.aiSummary.useQuery(queryInput, { enabled: false, retry: 1 });
   const snapshot = snapshotQuery.data;
   const currentMarket = snapshot?.market ?? availableMarkets.find((market) => market.symbol === symbol) ?? MARKETS[0];
@@ -179,7 +181,8 @@ export default function Home() {
   useEffect(() => {
     const subscriptions = availableMarkets.map((market) => ({ internalSymbol: market.symbol, derivSymbol: market.derivSymbol }));
     const stream = connectDerivTickStream(subscriptions, (tick) => setLiveQuotes((current) => ({ ...current, [tick.symbol]: { price: tick.quote, epoch: tick.epoch } })), setLiveFeedStatus);
-    return () => stream.close();
+    const candleStream = connectDerivCandleStream(subscriptions, ({ symbol: marketSymbol, candles }) => setLiveAtrBySymbol((current) => ({ ...current, [marketSymbol]: calculateAtr(candles) ?? current[marketSymbol] })), () => undefined);
+    return () => { stream.close(); candleStream.close(); };
   }, [availableMarkets]);
 
   useEffect(() => {
@@ -289,8 +292,8 @@ export default function Home() {
   }
 
   const { signal: snapshotSignal, indicators } = snapshot;
-  const selectedLiveLevels = selectedLiveQuote ? calculateDynamicSignalLevels(selectedLiveQuote.price, selectedMarketPrecision, snapshotSignal.direction) : undefined;
-  const signal = selectedLiveLevels ? { ...snapshotSignal, entry: `${selectedLiveLevels.entry} · on confirmation`, target: selectedLiveLevels.takeProfit, stop: selectedLiveLevels.stopLoss, takeProfit: selectedLiveLevels.takeProfit, stopLoss: selectedLiveLevels.stopLoss } : snapshotSignal;
+  const selectedLiveAtr = liveAtrBySymbol[symbol];
+  const signal = selectedLiveQuote ? applyLiveLevelsToSignal(snapshotSignal, selectedLiveQuote.price, selectedMarketPrecision, selectedLiveAtr) : snapshotSignal;
   const isLong = signal.direction === "LONG";
   const isShort = signal.direction === "SHORT";
 
@@ -492,7 +495,7 @@ export default function Home() {
                 <div className={`signal-bias ${isLong ? "long" : isShort ? "short" : "wait"}`}><div className="signal-bias-icon">{isLong ? <TrendingUp className="h-6 w-6" /> : isShort ? <TrendingDown className="h-6 w-6" /> : <Activity className="h-6 w-6" />}</div><div><span>Directional bias</span><strong>{signal.direction}</strong><small>{signal.label}</small></div><div className="signal-contract-chip"><span>Contract type</span><strong>{signal.contractType}</strong></div></div>
                 <div className="signal-thesis"><span>Read on the setup</span><p>{signal.thesis}</p></div>
               </div>
-              <div className="signal-details-grid"><div><span>Entry</span><strong>{signal.entry}</strong></div><div><span>TP · take profit</span><strong className="target-text">{signal.takeProfit}</strong></div><div><span>SL · stop loss</span><strong className="risk-text">{signal.stopLoss}</strong></div><div><span>Strength</span><strong>{signal.strength}%</strong></div></div>
+              <div className="signal-details-grid"><div><span>Entry</span><strong>{signal.entry}</strong></div><div><span>TP · take profit</span><strong className="target-text">{signal.takeProfit}</strong></div><div><span>SL · stop loss</span><strong className="risk-text">{signal.stopLoss}</strong></div><div><span>Strength</span><strong>{signal.strength}%</strong></div></div><div className="signal-level-source">{selectedLiveAtr ? `Live ATR · ${formatPrice(selectedLiveAtr, selectedMarketPrecision)} risk distance` : selectedLiveQuote ? "Live quote · fallback risk distance" : "Demo snapshot levels"}</div>
               <div className="checklist"><span className="checklist-title">Confirmation checklist</span>{signal.checklist.map((item) => <div className="check-item" key={item}><span><Check className="h-3 w-3" /></span>{item}</div>)}</div>
               <div className="signal-advice"><Lightbulb className="h-4 w-4" /><span><strong>Advice</strong> — {signal.advice}</span></div><div className="risk-note"><ShieldAlert className="h-4 w-4" /><span><strong>Risk note</strong> — A high-confidence read can still fail. Define risk before entry and avoid increasing size to recover losses.</span></div>
             </div>

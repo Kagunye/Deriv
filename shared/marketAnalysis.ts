@@ -128,16 +128,39 @@ export function contractTypeForDirection(direction: SignalDirection): SignalCont
   return "WAIT";
 }
 
+export type OhlcCandle = {
+  epoch: number;
+  open: number;
+  high: number;
+  low: number;
+  close: number;
+};
+
+export function calculateAtr(candles: OhlcCandle[], period = 14): number | undefined {
+  if (!Number.isInteger(period) || period <= 0) return undefined;
+  const ordered = candles.filter((candle) => [candle.epoch, candle.open, candle.high, candle.low, candle.close].every((value) => Number.isFinite(value))).sort((left, right) => left.epoch - right.epoch);
+  if (ordered.length <= period) return undefined;
+  const trueRanges = ordered.slice(1).map((candle, index) => {
+    const previousClose = ordered[index]?.close ?? candle.close;
+    return Math.max(candle.high - candle.low, Math.abs(candle.high - previousClose), Math.abs(candle.low - previousClose));
+  });
+  if (trueRanges.length < period) return undefined;
+  let atr = trueRanges.slice(0, period).reduce((sum, value) => sum + value, 0) / period;
+  for (const trueRange of trueRanges.slice(period)) atr = ((atr * (period - 1)) + trueRange) / period;
+  return Number.isFinite(atr) && atr > 0 ? atr : undefined;
+}
+
 export type DynamicSignalLevels = {
   entry: string;
   takeProfit: string;
   stopLoss: string;
 };
 
-export function calculateDynamicSignalLevels(price: number, precision: number, direction: SignalDirection): DynamicSignalLevels | undefined {
+export function calculateDynamicSignalLevels(price: number, precision: number, direction: SignalDirection, riskDistance?: number): DynamicSignalLevels | undefined {
   if (!Number.isFinite(price) || price <= 0 || direction === "WAIT") return undefined;
   const safePrecision = Math.max(0, Math.min(Math.floor(precision), 8));
-  const unit = Math.max(price * 0.003, safePrecision > 3 ? 0.00042 : 0.14);
+  const fallbackUnit = Math.max(price * 0.003, safePrecision > 3 ? 0.00042 : 0.14);
+  const unit = typeof riskDistance === "number" && Number.isFinite(riskDistance) && riskDistance > 0 ? riskDistance : fallbackUnit;
   const target = direction === "SHORT" ? price - unit * 2.1 : price + unit * 2.1;
   const stop = direction === "SHORT" ? price + unit : price - unit;
   return {
@@ -145,6 +168,12 @@ export function calculateDynamicSignalLevels(price: number, precision: number, d
     takeProfit: target.toFixed(safePrecision),
     stopLoss: stop.toFixed(safePrecision),
   };
+}
+
+export function applyLiveLevelsToSignal(signal: Signal, price: number, precision: number, riskDistance?: number): Signal {
+  const levels = calculateDynamicSignalLevels(price, precision, signal.direction, riskDistance);
+  if (!levels) return signal;
+  return { ...signal, entry: `${levels.entry} · on confirmation`, target: levels.takeProfit, stop: levels.stopLoss, takeProfit: levels.takeProfit, stopLoss: levels.stopLoss };
 }
 
 export type Signal = {

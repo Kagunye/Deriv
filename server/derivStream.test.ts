@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { getDerivReconnectDelay, getDerivSourceStatus, parseDerivTickMessage } from "../client/src/lib/derivStream";
+import { getDerivReconnectDelay, getDerivSourceStatus, parseDerivCandleMessage, parseDerivTickMessage } from "../client/src/lib/derivStream";
 
 const subscriptions = [{ internalSymbol: "Volatility 75 Index", derivSymbol: "R_75" }];
 
@@ -15,6 +15,17 @@ describe("Deriv public tick stream", () => {
 
   it("maps a Deriv tick response to the dashboard market identifier", () => {
     expect(parseDerivTickMessage(JSON.stringify({ msg_type: "tick", tick: { symbol: "R_75", quote: 4822.12, epoch: 1787856000 } }), subscriptions)).toEqual({ symbol: "Volatility 75 Index", quote: 4822.12, epoch: 1787856000 });
+  });
+
+  it("maps a Deriv candle response to the dashboard market identifier", () => {
+    const result = parseDerivCandleMessage(JSON.stringify({ msg_type: "candles", echo_req: { ticks_history: "R_75" }, candles: [
+      { epoch: 1787856000, open: 4800, high: 4830, low: 4790, close: 4822.12 },
+      { epoch: 1787856060, open: 4822.12, high: 4840, low: 4810, close: 4830.4 },
+    ] }), subscriptions);
+    expect(result).toEqual({ symbol: "Volatility 75 Index", candles: [
+      { epoch: 1787856000, open: 4800, high: 4830, low: 4790, close: 4822.12 },
+      { epoch: 1787856060, open: 4822.12, high: 4840, low: 4810, close: 4830.4 },
+    ] });
   });
 
   it("ignores malformed and unsubscribed messages", () => {

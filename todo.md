@@ -122,3 +122,10 @@
 - [x] Define direction-aware dynamic TP/SL calculations from a live Deriv quote with precision-safe fallback behavior.
 - [x] Apply dynamic TP/SL levels to the selected signal and Live Signals rows without changing demo snapshot levels when no live quote exists.
 - [x] Add deterministic TP/SL calculation tests and verify the dashboard, TypeScript, Vitest, responsive UI, and production build.
+
+- [x] Verify Deriv OHLC candle request and response fields against official documentation.
+- [x] Add live OHLC candle retrieval and Wilder ATR calculation for direction-aware TP/SL levels.
+- [x] Preserve fixed-distance/demo fallback when OHLC data is unavailable or insufficient.
+- [x] Add ATR and live-level tests, then verify the dashboard, TypeScript, Vitest, responsive UI, and production build.
+
+- [x] Add automated integration coverage proving selected-signal and Live Signals TP/SL switch to ATR levels and fall back when ATR data is unavailable.

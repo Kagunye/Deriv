@@ -6,6 +6,14 @@ export type DerivTick = {
   epoch: number;
 };
 
+export type DerivCandle = {
+  epoch: number;
+  open: number;
+  high: number;
+  low: number;
+  close: number;
+};
+
 export type DerivStreamStatus = "connecting" | "connected" | "reconnecting" | "error" | "closed";
 
 export type DerivStreamController = {
@@ -73,6 +81,65 @@ export function parseDerivTickMessage(raw: string, subscriptions: Array<{ intern
   } catch {
     return undefined;
   }
+}
+
+export function parseDerivCandleMessage(raw: string, subscriptions: Array<{ internalSymbol: string; derivSymbol: string }>): { symbol: string; candles: DerivCandle[] } | undefined {
+  try {
+    const data = JSON.parse(raw) as { msg_type?: string; req_id?: number; echo_req?: { ticks_history?: string }; candles?: Array<{ epoch?: number; open?: number; high?: number; low?: number; close?: number }> };
+    if (data.msg_type !== "candles" || !Array.isArray(data.candles)) return undefined;
+    const derivSymbol = data.echo_req?.ticks_history ?? subscriptions.find((_, index) => data.req_id === index + 1)?.derivSymbol;
+    const subscription = subscriptions.find((candidate) => candidate.derivSymbol === derivSymbol);
+    const candles = data.candles.filter((candle) => [candle.epoch, candle.open, candle.high, candle.low, candle.close].every((value) => typeof value === "number" && Number.isFinite(value))).map((candle) => ({ epoch: candle.epoch as number, open: candle.open as number, high: candle.high as number, low: candle.low as number, close: candle.close as number }));
+    return subscription && candles.length ? { symbol: subscription.internalSymbol, candles } : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+export function connectDerivCandleStream(subscriptions: Array<{ internalSymbol: string; derivSymbol: string }>, onCandles: (result: { symbol: string; candles: DerivCandle[] }) => void, onStatus: (status: DerivStreamStatus) => void): DerivStreamController {
+  let socket: WebSocket | null = null;
+  let reconnectTimer: number | undefined;
+  let closedByUser = false;
+  let reconnectAttempt = 0;
+
+  const connect = () => {
+    if (closedByUser || typeof WebSocket === "undefined") {
+      onStatus("error");
+      return;
+    }
+    onStatus(reconnectAttempt ? "reconnecting" : "connecting");
+    socket = new WebSocket(DERIV_TICK_ENDPOINT);
+    socket.onopen = () => {
+      reconnectAttempt = 0;
+      onStatus("connected");
+      subscriptions.forEach(({ derivSymbol }, index) => socket?.send(JSON.stringify({ ticks_history: derivSymbol, end: "latest", count: 30, style: "candles", granularity: 3600, subscribe: 1, req_id: index + 1 })));
+    };
+    socket.onmessage = (event) => {
+      const candles = parseDerivCandleMessage(event.data, subscriptions);
+      if (candles) onCandles(candles);
+    };
+    socket.onerror = () => onStatus("error");
+    socket.onclose = () => {
+      socket = null;
+      if (closedByUser) {
+        onStatus("closed");
+        return;
+      }
+      reconnectAttempt += 1;
+      reconnectTimer = window.setTimeout(connect, getDerivReconnectDelay(reconnectAttempt));
+    };
+  };
+
+  connect();
+
+  return {
+    close: () => {
+      closedByUser = true;
+      if (reconnectTimer) window.clearTimeout(reconnectTimer);
+      socket?.close();
+      socket = null;
+    },
+  };
 }
 
 export function connectDerivTickStream(subscriptions: Array<{ internalSymbol: string; derivSymbol: string }>, onTick: (tick: DerivTick) => void, onStatus: (status: DerivStreamStatus) => void): DerivStreamController {

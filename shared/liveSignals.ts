@@ -1,3 +1,4 @@
+import { calculateDynamicSignalLevels } from "./marketAnalysis";
 import type { SignalContractType } from "./marketAnalysis";
 
 export type LiveSignalStatus = "ACTIVE" | "WAIT";
@@ -25,6 +26,12 @@ export type LiveSignalsSnapshot = {
   generatedAt: string;
   rows: LiveSignalRow[];
 };
+
+export function applyLiveLevelsToRow(row: LiveSignalRow, livePrice: number, precision: number, riskDistance?: number): LiveSignalRow {
+  const levels = calculateDynamicSignalLevels(livePrice, precision, row.direction, riskDistance);
+  if (!levels) return row;
+  return { ...row, currentPrice: levels.entry, entry: levels.entry, takeProfit: levels.takeProfit, stopLoss: levels.stopLoss };
+}
 
 export function sortLiveSignals(rows: LiveSignalRow[]) {
   return [...rows].sort((a, b) => b.strength - a.strength || a.marketName.localeCompare(b.marketName));

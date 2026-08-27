@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildMarketSnapshot } from "./marketAnalysis";
-import { calculateDynamicSignalLevels, contractTypeForDirection, MARKETS } from "../shared/marketAnalysis";
+import { applyLiveLevelsToSignal, calculateAtr, calculateDynamicSignalLevels, contractTypeForDirection, MARKETS } from "../shared/marketAnalysis";
 
 describe("market analysis snapshot", () => {
   it("maps directions to contract types without turning WAIT into an order", () => {
@@ -9,10 +9,26 @@ describe("market analysis snapshot", () => {
     expect(contractTypeForDirection("WAIT")).toBe("WAIT");
   });
   it("calculates direction-aware live TP and SL levels with market precision", () => {
-    expect(calculateDynamicSignalLevels(100, 2, "LONG")).toEqual({ entry: "100.00", takeProfit: "100.63", stopLoss: "99.70" });
-    expect(calculateDynamicSignalLevels(100, 2, "SHORT")).toEqual({ entry: "100.00", takeProfit: "99.37", stopLoss: "100.30" });
+    const candles = Array.from({ length: 15 }, (_, index) => ({ epoch: index, open: 100, high: 102, low: 99, close: 100 }));
+    expect(calculateAtr(candles)).toBe(3);
+    expect(calculateAtr(candles.slice(0, 14))).toBeUndefined();
+    expect(calculateDynamicSignalLevels(100, 2, "LONG", 3)).toEqual({ entry: "100.00", takeProfit: "106.30", stopLoss: "97.00" });
+    expect(calculateDynamicSignalLevels(100, 2, "SHORT", 3)).toEqual({ entry: "100.00", takeProfit: "93.70", stopLoss: "103.00" });
     expect(calculateDynamicSignalLevels(100, 2, "WAIT")).toBeUndefined();
     expect(calculateDynamicSignalLevels(Number.NaN, 2, "LONG")).toBeUndefined();
+  });
+
+  it("overlays live ATR levels on a selected signal and preserves fallback on invalid prices", () => {
+    const original = buildMarketSnapshot(MARKETS[0].symbol, "1h").signal;
+    const live = applyLiveLevelsToSignal(original, 5000, 2, 100);
+    expect(live.entry).toBe("5000.00 · on confirmation");
+    expect(live.takeProfit).toBe("5210.00");
+    expect(live.stopLoss).toBe("4900.00");
+    const liveWithoutAtr = applyLiveLevelsToSignal(original, 5000, 2);
+    expect(liveWithoutAtr.entry).toBe("5000.00 · on confirmation");
+    expect(liveWithoutAtr.takeProfit).toBe("5031.50");
+    expect(liveWithoutAtr.stopLoss).toBe("4985.00");
+    expect(applyLiveLevelsToSignal(original, Number.NaN, 2, 100)).toEqual(original);
   });
 
   it("returns a transparent demo snapshot for the default market", () => {

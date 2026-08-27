@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildLiveSignals } from "./liveSignals";
-import { countActiveLiveSignalFilters, filterLiveSignals, getLiveSignalFilterBadgeText, sortLiveSignals } from "../shared/liveSignals";
+import { applyLiveLevelsToRow, countActiveLiveSignalFilters, filterLiveSignals, getLiveSignalFilterBadgeText, sortLiveSignals } from "../shared/liveSignals";
 
 describe("live signals", () => {
   it("aggregates current signals across supported markets in demo mode", () => {
@@ -38,6 +38,25 @@ describe("live signals", () => {
         expect(filteredRows[index - 1]!.strength).toBeGreaterThanOrEqual(filteredRows[index]!.strength);
       }
     }
+  });
+
+  it("overlays ATR-based levels and falls back to fixed distance when ATR is unavailable", () => {
+    const row = buildLiveSignals().rows.find((candidate) => candidate.direction === "LONG");
+    expect(row).toBeDefined();
+    if (!row) return;
+    const atrRow = applyLiveLevelsToRow(row, 5000, 2, 100);
+    expect(atrRow.currentPrice).toBe("5000.00");
+    expect(atrRow.entry).toBe("5000.00");
+    expect(atrRow.takeProfit).toBe("5210.00");
+    expect(atrRow.stopLoss).toBe("4900.00");
+    const fallbackRow = applyLiveLevelsToRow(row, 5000, 2);
+    expect(fallbackRow.takeProfit).toBe("5031.50");
+    expect(fallbackRow.stopLoss).toBe("4985.00");
+  });
+
+  it("keeps the original row when the live price is invalid", () => {
+    const row = buildLiveSignals().rows[0];
+    expect(applyLiveLevelsToRow(row!, Number.NaN, 2, 100)).toEqual(row);
   });
 
   it("sorts stronger current signals first with a stable market tie-breaker", () => {
