@@ -4,6 +4,7 @@ export type LiveSignalRow = {
   symbol: string;
   marketName: string;
   group: string;
+  currentPrice: string;
   direction: "LONG" | "SHORT" | "WAIT";
   entry: string;
   takeProfit: string;

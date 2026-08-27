@@ -49,7 +49,9 @@ import {
 import type { AiMarketSummary } from "../../../shared/aiSummary";
 import { getSignalHistoryViewState } from "../../../shared/signalHistory";
 import type { SignalHistory } from "../../../shared/signalHistory";
-import type { LiveSignalsSnapshot } from "../../../shared/liveSignals";
+import type { LiveSignalsSnapshot, LiveSignalRow } from "../../../shared/liveSignals";
+import { evaluateBrowserAlerts, LIVE_ALERTS_STORAGE_KEY, normalizeBrowserPermission, parseBrowserAlerts, serializeBrowserAlerts, upsertBrowserAlert } from "../../../shared/browserAlerts";
+import type { BrowserAlert, BrowserPermission } from "../../../shared/browserAlerts";
 import { scoreAndSortEvents } from "../../../shared/eventScoring";
 import {
   Area,
@@ -114,12 +116,14 @@ export default function Home() {
   const [eventSort, setEventSort] = useState<"high" | "low">("high");
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [lastRefreshed, setLastRefreshed] = useState("just now");
+  const [liveAlerts, setLiveAlerts] = useState<BrowserAlert[]>([]);
+  const [browserPermission, setBrowserPermission] = useState<BrowserPermission>("default");
 
   const queryInput = useMemo(() => ({ symbol, timeframe }), [symbol, timeframe]);
   const historyInput = useMemo(() => ({ symbol }), [symbol]);
   const snapshotQuery = trpc.market.snapshot.useQuery(queryInput);
   const historyQuery = trpc.market.history.useQuery(historyInput);
-  const liveSignalsQuery = trpc.market.liveSignals.useQuery();
+  const liveSignalsQuery = trpc.market.liveSignals.useQuery(undefined, { refetchInterval: 15000, staleTime: 0 });
   const aiSummaryQuery = trpc.market.aiSummary.useQuery(queryInput, { enabled: false, retry: 1 });
   const snapshot = snapshotQuery.data;
   const currentMarket = snapshot?.market ?? MARKETS.find((market) => market.symbol === symbol) ?? MARKETS[0];
@@ -129,7 +133,22 @@ export default function Home() {
   useEffect(() => {
     const saved = parseAlertPreferences(window.localStorage.getItem(ALERT_STORAGE_KEY));
     if (saved) setAlert(saved);
+    setLiveAlerts(parseBrowserAlerts(window.localStorage.getItem(LIVE_ALERTS_STORAGE_KEY)));
+    setBrowserPermission(normalizeBrowserPermission("Notification" in window, "Notification" in window ? Notification.permission : undefined));
   }, []);
+
+  useEffect(() => {
+    if (browserPermission !== "granted" || !liveSignalsQuery.data) return;
+    const { triggered, nextAlerts } = evaluateBrowserAlerts(liveAlerts, liveSignalsQuery.data.rows);
+    if (!triggered.length) return;
+    setLiveAlerts(nextAlerts);
+    window.localStorage.setItem(LIVE_ALERTS_STORAGE_KEY, serializeBrowserAlerts(nextAlerts));
+    triggered.forEach((alert) => {
+      const row = liveSignalsQuery.data?.rows.find((candidate) => candidate.symbol === alert.symbol);
+      if (row && browserPermission === "granted" && "Notification" in window) new Notification(`Entry reached · ${row.marketName}`, { body: `${row.direction} setup is near ${row.entry}. Review TP ${row.takeProfit} and SL ${row.stopLoss}.` });
+      toast.success(`Entry reached · ${alert.marketName}`, { description: `The ${alert.direction} signal is near its configured entry.` });
+    });
+  }, [browserPermission, liveAlerts, liveSignalsQuery.data]);
 
   useEffect(() => {
     setAlert((current) => updateAlertPreferences(current, { market: symbol, priceThreshold: current.market === symbol ? current.priceThreshold : currentMarket.price }));
@@ -162,6 +181,30 @@ export default function Home() {
     toast.success(nextAlert.enabled ? "Alert preference saved" : "Alert preference paused", {
       description: "Stored locally for this demo workspace.",
     });
+  };
+
+  const handleEnableBrowserAlerts = async () => {
+    if (!("Notification" in window)) {
+      setBrowserPermission("unsupported");
+      toast("Browser notifications are unavailable", { description: "Use the existing in-app alert controls instead." });
+      return;
+    }
+    const permission = await Notification.requestPermission();
+    setBrowserPermission(permission);
+    toast(permission === "granted" ? "Browser alerts enabled" : "Browser alerts not enabled", { description: permission === "granted" ? "Entry-hit alerts can now appear for armed signals." : "Allow notifications in your browser settings or use in-app alerts." });
+  };
+
+  const handleToggleLiveAlert = (row: LiveSignalRow) => {
+    if (browserPermission !== "granted") {
+      void handleEnableBrowserAlerts();
+      return;
+    }
+    const existing = liveAlerts.find((alert) => alert.symbol === row.symbol);
+    const next: BrowserAlert = { symbol: row.symbol, marketName: row.marketName, direction: row.direction, entry: Number(row.entry), enabled: !existing?.enabled, triggered: false, createdAt: new Date().toISOString() };
+    const nextAlerts = upsertBrowserAlert(liveAlerts, next);
+    setLiveAlerts(nextAlerts);
+    window.localStorage.setItem(LIVE_ALERTS_STORAGE_KEY, serializeBrowserAlerts(nextAlerts));
+    toast.success(next.enabled ? `Entry alert armed · ${row.marketName}` : `Entry alert paused · ${row.marketName}`, { description: next.enabled ? `Watching for ${row.entry} in this browser.` : "The signal remains visible in the table." });
   };
 
   const handleTestAlert = () => {
@@ -380,7 +423,7 @@ export default function Home() {
           </aside>
         </section>
 
-        <LiveSignalsPanel snapshot={liveSignalsQuery.data} isLoading={liveSignalsQuery.isLoading} hasError={Boolean(liveSignalsQuery.error)} onRetry={() => liveSignalsQuery.refetch()} onSelectMarket={handleMarketChange} />
+        <LiveSignalsPanel snapshot={liveSignalsQuery.data} isLoading={liveSignalsQuery.isLoading} hasError={Boolean(liveSignalsQuery.error)} onRetry={() => liveSignalsQuery.refetch()} onSelectMarket={handleMarketChange} browserPermission={browserPermission} armedAlerts={liveAlerts} onEnableBrowserAlerts={handleEnableBrowserAlerts} onToggleAlert={handleToggleLiveAlert} />
 
         <SignalHistoryPanel history={historyQuery.data} marketName={currentMarket.name} isLoading={historyQuery.isLoading} hasError={Boolean(historyQuery.error)} onRetry={() => historyQuery.refetch()} />
 
@@ -390,10 +433,10 @@ export default function Home() {
   );
 }
 
-function LiveSignalsPanel({ snapshot, isLoading, hasError, onRetry, onSelectMarket }: { snapshot?: LiveSignalsSnapshot; isLoading: boolean; hasError: boolean; onRetry: () => void; onSelectMarket: (symbol: string) => void }) {
+function LiveSignalsPanel({ snapshot, isLoading, hasError, onRetry, onSelectMarket, browserPermission, armedAlerts, onEnableBrowserAlerts, onToggleAlert }: { snapshot?: LiveSignalsSnapshot; isLoading: boolean; hasError: boolean; onRetry: () => void; onSelectMarket: (symbol: string) => void; browserPermission: BrowserPermission; armedAlerts: BrowserAlert[]; onEnableBrowserAlerts: () => void; onToggleAlert: (row: LiveSignalRow) => void }) {
   return <section className="panel live-signals-panel">
-    <div className="panel-header live-signals-header"><div><div className="panel-kicker"><Activity className="h-3.5 w-3.5" /> Live signals</div><h2>Current signal board</h2><p>Active market reads across the supported universe, ranked by strength.</p></div><div className="live-status"><span className="status-dot green" />{snapshot?.sourceStatus === "DEMO_DATA" ? "Demo feed" : "Live ready"}</div></div>
-    {isLoading ? <div className="history-loading">Refreshing current signal board…</div> : hasError ? <div className="history-state"><CircleHelp className="h-4 w-4" /><div><strong>Signal board is temporarily unavailable.</strong><span>Try refreshing the current market reads.</span></div><button onClick={onRetry}>Retry</button></div> : snapshot?.rows.length ? <><div className="live-signals-disclosure"><Zap className="h-3.5 w-3.5" /> Demo signals are illustrative and live-ready; no trade execution is connected.</div><div className="live-signals-table" role="table" aria-label="Current market signals"><div className="live-signal-row live-signal-head" role="row"><span>Market</span><span>Bias</span><span>Entry</span><span>TP</span><span>SL</span><span>Strength</span><span>Frame</span><span>Status</span></div>{snapshot.rows.map((row) => <button className="live-signal-row" role="row" key={row.symbol} onClick={() => onSelectMarket(row.symbol)}><span className="live-market"><strong>{row.marketName}</strong><small>{row.group}</small></span><span className={row.direction === "LONG" ? "long-text" : row.direction === "SHORT" ? "short-text" : "muted-text"}>{row.direction}</span><span>{row.entry}</span><span className="target-text">{row.takeProfit}</span><span className="risk-text">{row.stopLoss}</span><span className="live-strength"><i style={{ width: `${row.strength}%` }} /><b>{row.strength}%</b></span><span>{row.timeframe}</span><span className={`live-status-tag ${row.status === "ACTIVE" ? "active" : "waiting"}`}>{row.status}</span></button>)}</div><div className="live-signals-footer"><span>Last board update: {new Date(snapshot.generatedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</span><span>Click a row to open its full analysis</span></div></> : <div className="history-state"><Activity className="h-4 w-4" /><div><strong>No current signals available.</strong><span>New signal rows will appear when the feed returns a market read.</span></div></div>}
+    <div className="panel-header live-signals-header"><div><div className="panel-kicker"><Activity className="h-3.5 w-3.5" /> Live signals</div><h2>Current signal board</h2><p>Active market reads across the supported universe, ranked by strength.</p></div><div className="live-header-actions"><button className={`browser-alert-button ${browserPermission === "granted" ? "enabled" : ""}`} onClick={onEnableBrowserAlerts}><Bell className="h-3.5 w-3.5" />{browserPermission === "granted" ? "Browser alerts on" : browserPermission === "denied" ? "Allow in settings" : "Enable browser alerts"}</button><div className="live-status"><span className="status-dot green" />{snapshot?.sourceStatus === "DEMO_DATA" ? "Demo feed" : "Live ready"}</div></div></div>
+    {isLoading ? <div className="history-loading">Refreshing current signal board…</div> : hasError ? <div className="history-state"><CircleHelp className="h-4 w-4" /><div><strong>Signal board is temporarily unavailable.</strong><span>Try refreshing the current market reads.</span></div><button onClick={onRetry}>Retry</button></div> : snapshot?.rows.length ? <><div className="live-signals-disclosure"><Zap className="h-3.5 w-3.5" /> Demo signals are illustrative and live-ready; no trade execution is connected.</div><div className="live-signals-table" role="table" aria-label="Current market signals"><div className="live-signal-row live-signal-head" role="row"><span>Market</span><span>Bias</span><span>Entry</span><span>TP</span><span>SL</span><span>Strength</span><span>Frame</span><span>Status</span><span>Alert</span></div>{snapshot.rows.map((row) => <div className="live-signal-row" role="row" key={row.symbol}><button className="live-market live-market-button" onClick={() => onSelectMarket(row.symbol)}><strong>{row.marketName}</strong><small>{row.group}</small></button><span className={row.direction === "LONG" ? "long-text" : row.direction === "SHORT" ? "short-text" : "muted-text"}>{row.direction}</span><span>{row.entry}</span><span className="target-text">{row.takeProfit}</span><span className="risk-text">{row.stopLoss}</span><span className="live-strength"><i style={{ width: `${row.strength}%` }} /><b>{row.strength}%</b></span><span>{row.timeframe}</span><span className={`live-status-tag ${row.status === "ACTIVE" ? "active" : "waiting"}`}>{row.status}</span><button type="button" className={`live-alert-toggle ${armedAlerts.some((alert) => alert.symbol === row.symbol && alert.enabled) ? "armed" : ""}`} onClick={() => onToggleAlert(row)} aria-pressed={armedAlerts.some((alert) => alert.symbol === row.symbol && alert.enabled)} aria-label={`${armedAlerts.some((alert) => alert.symbol === row.symbol && alert.enabled) ? "Disable" : "Enable"} entry alert for ${row.marketName}`}><Bell className="h-3 w-3" />{armedAlerts.some((alert) => alert.symbol === row.symbol && alert.enabled) ? "Armed" : "Alert"}</button></div>)}</div><div className="live-signals-footer"><span>Last board update: {new Date(snapshot.generatedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</span><span>Click a market name to open its full analysis</span></div></> : <div className="history-state"><Activity className="h-4 w-4" /><div><strong>No current signals available.</strong><span>New signal rows will appear when the feed returns a market read.</span></div></div>}
   </section>;
 }
 

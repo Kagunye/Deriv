@@ -2,9 +2,10 @@ import { MARKETS, TIMEFRAMES } from "../shared/marketAnalysis";
 import { LiveSignalRow, LiveSignalsSnapshot, sortLiveSignals } from "../shared/liveSignals";
 import { buildMarketSnapshot } from "./marketAnalysis";
 
-export function buildLiveSignals(): LiveSignalsSnapshot {
+export function buildLiveSignals(refreshAt = Date.now()): LiveSignalsSnapshot {
   const timeframe = "1h" as const;
-  const generatedAt = "2026-08-27T18:00:00.000Z";
+  const generatedAt = new Date(refreshAt).toISOString();
+  const refreshCycle = Math.floor(refreshAt / 15000);
   const rows = MARKETS.map((market) => {
     const snapshot = buildMarketSnapshot(market.symbol, timeframe);
     const signal = snapshot.signal;
@@ -13,6 +14,7 @@ export function buildLiveSignals(): LiveSignalsSnapshot {
       symbol: market.symbol,
       marketName: market.name,
       group: market.group,
+      currentPrice: (market.price * (1 + Math.sin(refreshCycle * 0.71 + MARKETS.indexOf(market)) * 0.00085)).toFixed(market.precision),
       direction: signal.direction,
       entry: signal.entry.split(" ·")[0] ?? signal.entry,
       takeProfit: signal.takeProfit,

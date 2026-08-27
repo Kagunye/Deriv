@@ -22,6 +22,14 @@ describe("live signals", () => {
     }
   });
 
+  it("changes quotes and timestamps across polling cycles", () => {
+    const first = buildLiveSignals(1_756_300_000_000);
+    const second = buildLiveSignals(1_756_300_015_000);
+
+    expect(second.generatedAt).not.toBe(first.generatedAt);
+    expect(second.rows[0]?.currentPrice).not.toBe(first.rows[0]?.currentPrice);
+  });
+
   it("keeps the current rows live-ready without implying execution", () => {
     const snapshot = buildLiveSignals();
     expect(snapshot.rows.every((row) => row.timeframe === "1h")).toBe(true);

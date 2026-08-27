@@ -47,3 +47,19 @@
 - [x] Add a server procedure aggregating current demo signals across supported markets.
 - [x] Build a responsive live-signals table with refresh/status labeling and market navigation.
 - [x] Add tests for signal aggregation, sorting, and transparent demo/live-ready status.
+
+- [x] Add browser-alert persistence, permission status, and per-signal entry-hit helper contracts.
+- [x] Add Live Signals controls to enable or disable browser alerts for individual rows.
+- [x] Add entry-price monitoring with one-shot browser notifications and in-app fallback guidance.
+- [x] Add tests for permission states, entry matching, alert persistence, and notification de-duplication.
+
+- [x] Refactor live-signal row actions into separate valid accessible buttons.
+- [x] Add polling-based entry-alert monitoring for changing live-signal prices.
+- [x] Add permission-state and one-shot notification suppression tests.
+
+- [x] Make demo live-signal prices and refresh timestamps vary by polling window.
+- [x] Add tests proving repeated polling changes prices and an entry-hit alert can trigger only once.
+
+- [x] Add an end-to-end-style repeated-poll test proving an entry alert transitions to triggered after the first hit and stays suppressed on later polls.
+
+- [x] Add an integration-style alert-monitoring evaluator covering successive live-signal snapshots, persisted state transitions, and one-shot suppression.

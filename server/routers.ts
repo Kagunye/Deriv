@@ -40,7 +40,7 @@ export const appRouter = router({
     history: publicProcedure
       .input(z.object({ symbol: z.string().default(MARKETS[0].symbol) }))
       .query(({ input }) => buildSignalHistory(input.symbol)),
-    liveSignals: publicProcedure.query(() => buildLiveSignals()),
+    liveSignals: publicProcedure.query(() => buildLiveSignals(Date.now())),
   }),
 });
 
