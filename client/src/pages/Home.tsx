@@ -49,6 +49,7 @@ import {
 import type { AiMarketSummary } from "../../../shared/aiSummary";
 import { getSignalHistoryViewState } from "../../../shared/signalHistory";
 import type { SignalHistory } from "../../../shared/signalHistory";
+import type { LiveSignalsSnapshot } from "../../../shared/liveSignals";
 import { scoreAndSortEvents } from "../../../shared/eventScoring";
 import {
   Area,
@@ -118,6 +119,7 @@ export default function Home() {
   const historyInput = useMemo(() => ({ symbol }), [symbol]);
   const snapshotQuery = trpc.market.snapshot.useQuery(queryInput);
   const historyQuery = trpc.market.history.useQuery(historyInput);
+  const liveSignalsQuery = trpc.market.liveSignals.useQuery();
   const aiSummaryQuery = trpc.market.aiSummary.useQuery(queryInput, { enabled: false, retry: 1 });
   const snapshot = snapshotQuery.data;
   const currentMarket = snapshot?.market ?? MARKETS.find((market) => market.symbol === symbol) ?? MARKETS[0];
@@ -378,12 +380,21 @@ export default function Home() {
           </aside>
         </section>
 
+        <LiveSignalsPanel snapshot={liveSignalsQuery.data} isLoading={liveSignalsQuery.isLoading} hasError={Boolean(liveSignalsQuery.error)} onRetry={() => liveSignalsQuery.refetch()} onSelectMarket={handleMarketChange} />
+
         <SignalHistoryPanel history={historyQuery.data} marketName={currentMarket.name} isLoading={historyQuery.isLoading} hasError={Boolean(historyQuery.error)} onRetry={() => historyQuery.refetch()} />
 
         <footer className="risk-footer"><div className="risk-footer-icon"><ShieldAlert className="h-4 w-4" /></div><div><strong>Risk disclaimer</strong><span>Derivscope is an informational analysis tool, not financial advice. Demo outputs are illustrative and do not guarantee future results. Trading derivatives carries a high level of risk; only trade with funds you can afford to lose.</span></div><span className="footer-badge">Educational use only</span></footer>
       </main>
     </div>
   );
+}
+
+function LiveSignalsPanel({ snapshot, isLoading, hasError, onRetry, onSelectMarket }: { snapshot?: LiveSignalsSnapshot; isLoading: boolean; hasError: boolean; onRetry: () => void; onSelectMarket: (symbol: string) => void }) {
+  return <section className="panel live-signals-panel">
+    <div className="panel-header live-signals-header"><div><div className="panel-kicker"><Activity className="h-3.5 w-3.5" /> Live signals</div><h2>Current signal board</h2><p>Active market reads across the supported universe, ranked by strength.</p></div><div className="live-status"><span className="status-dot green" />{snapshot?.sourceStatus === "DEMO_DATA" ? "Demo feed" : "Live ready"}</div></div>
+    {isLoading ? <div className="history-loading">Refreshing current signal board…</div> : hasError ? <div className="history-state"><CircleHelp className="h-4 w-4" /><div><strong>Signal board is temporarily unavailable.</strong><span>Try refreshing the current market reads.</span></div><button onClick={onRetry}>Retry</button></div> : snapshot?.rows.length ? <><div className="live-signals-disclosure"><Zap className="h-3.5 w-3.5" /> Demo signals are illustrative and live-ready; no trade execution is connected.</div><div className="live-signals-table" role="table" aria-label="Current market signals"><div className="live-signal-row live-signal-head" role="row"><span>Market</span><span>Bias</span><span>Entry</span><span>TP</span><span>SL</span><span>Strength</span><span>Frame</span><span>Status</span></div>{snapshot.rows.map((row) => <button className="live-signal-row" role="row" key={row.symbol} onClick={() => onSelectMarket(row.symbol)}><span className="live-market"><strong>{row.marketName}</strong><small>{row.group}</small></span><span className={row.direction === "LONG" ? "long-text" : row.direction === "SHORT" ? "short-text" : "muted-text"}>{row.direction}</span><span>{row.entry}</span><span className="target-text">{row.takeProfit}</span><span className="risk-text">{row.stopLoss}</span><span className="live-strength"><i style={{ width: `${row.strength}%` }} /><b>{row.strength}%</b></span><span>{row.timeframe}</span><span className={`live-status-tag ${row.status === "ACTIVE" ? "active" : "waiting"}`}>{row.status}</span></button>)}</div><div className="live-signals-footer"><span>Last board update: {new Date(snapshot.generatedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</span><span>Click a row to open its full analysis</span></div></> : <div className="history-state"><Activity className="h-4 w-4" /><div><strong>No current signals available.</strong><span>New signal rows will appear when the feed returns a market read.</span></div></div>}
+  </section>;
 }
 
 function SignalHistoryPanel({ history, marketName, isLoading, hasError, onRetry }: { history?: SignalHistory; marketName: string; isLoading: boolean; hasError: boolean; onRetry: () => void }) {

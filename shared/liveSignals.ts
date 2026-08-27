@@ -1,0 +1,26 @@
+export type LiveSignalStatus = "ACTIVE" | "WAIT";
+
+export type LiveSignalRow = {
+  symbol: string;
+  marketName: string;
+  group: string;
+  direction: "LONG" | "SHORT" | "WAIT";
+  entry: string;
+  takeProfit: string;
+  stopLoss: string;
+  strength: number;
+  timeframe: string;
+  status: LiveSignalStatus;
+  updatedAt: string;
+};
+
+export type LiveSignalsSnapshot = {
+  demoMode: true;
+  sourceStatus: "DEMO_DATA" | "LIVE_READY";
+  generatedAt: string;
+  rows: LiveSignalRow[];
+};
+
+export function sortLiveSignals(rows: LiveSignalRow[]) {
+  return [...rows].sort((a, b) => b.strength - a.strength || a.marketName.localeCompare(b.marketName));
+}

@@ -42,3 +42,8 @@
 - [x] Add cumulative equity-curve data to the signal-history contract.
 - [x] Build an equity-curve chart showing cumulative R performance over historical signal dates.
 - [x] Add tests for cumulative performance transformation and flat/open-result handling.
+
+- [x] Add a typed current-signal table contract with market, direction, entry, TP, SL, strength, timeframe, and status.
+- [x] Add a server procedure aggregating current demo signals across supported markets.
+- [x] Build a responsive live-signals table with refresh/status labeling and market navigation.
+- [x] Add tests for signal aggregation, sorting, and transparent demo/live-ready status.

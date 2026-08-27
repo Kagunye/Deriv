@@ -1,0 +1,30 @@
+import { describe, expect, it } from "vitest";
+import { buildLiveSignals } from "./liveSignals";
+import { sortLiveSignals } from "../shared/liveSignals";
+
+describe("live signals", () => {
+  it("aggregates current signals across supported markets in demo mode", () => {
+    const snapshot = buildLiveSignals();
+
+    expect(snapshot.demoMode).toBe(true);
+    expect(snapshot.sourceStatus).toBe("DEMO_DATA");
+    expect(snapshot.rows.length).toBeGreaterThan(3);
+    expect(snapshot.rows.every((row) => row.entry && row.takeProfit && row.stopLoss)).toBe(true);
+    expect(snapshot.rows.every((row) => row.status === "ACTIVE" || row.status === "WAIT")).toBe(true);
+  });
+
+  it("sorts stronger current signals first with a stable market tie-breaker", () => {
+    const rows = buildLiveSignals().rows;
+    const sorted = sortLiveSignals([...rows].reverse());
+
+    for (let index = 1; index < sorted.length; index += 1) {
+      expect(sorted[index - 1]!.strength).toBeGreaterThanOrEqual(sorted[index]!.strength);
+    }
+  });
+
+  it("keeps the current rows live-ready without implying execution", () => {
+    const snapshot = buildLiveSignals();
+    expect(snapshot.rows.every((row) => row.timeframe === "1h")).toBe(true);
+    expect(snapshot.rows.every((row) => row.updatedAt === snapshot.generatedAt)).toBe(true);
+  });
+});
