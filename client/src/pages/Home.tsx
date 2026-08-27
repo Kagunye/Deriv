@@ -14,6 +14,7 @@ import {
   ExternalLink,
   Gauge,
   LineChart,
+  Lightbulb,
   LockKeyhole,
   Menu,
   RefreshCw,
@@ -335,14 +336,14 @@ export default function Home() {
             </div>
 
             <div className="panel signal-panel">
-              <div className="panel-header signal-header"><div><div className="panel-kicker"><Gauge className="h-3.5 w-3.5" /> Signal engine</div><h2>Actionable context</h2></div><div className="signal-confidence"><span className="confidence-ring" style={{ background: `conic-gradient(#b8ed63 ${signal.confidence * 3.6}deg, #e9e7df 0deg)` }}><span>{signal.confidence}</span></span><small>confidence</small></div></div>
+              <div className="panel-header signal-header"><div><div className="panel-kicker"><Gauge className="h-3.5 w-3.5" /> Signal engine</div><h2>Actionable context</h2></div><div className="signal-confidence"><span className="confidence-ring" style={{ background: `conic-gradient(#b8ed63 ${signal.strength * 3.6}deg, #e9e7df 0deg)` }}><span>{signal.strength}</span></span><small>strength</small></div></div>
               <div className="signal-main">
                 <div className={`signal-bias ${isLong ? "long" : isShort ? "short" : "wait"}`}><div className="signal-bias-icon">{isLong ? <TrendingUp className="h-6 w-6" /> : isShort ? <TrendingDown className="h-6 w-6" /> : <Activity className="h-6 w-6" />}</div><div><span>Directional bias</span><strong>{signal.direction}</strong><small>{signal.label}</small></div></div>
                 <div className="signal-thesis"><span>Read on the setup</span><p>{signal.thesis}</p></div>
               </div>
-              <div className="signal-details-grid"><div><span>Entry context</span><strong>{signal.entry}</strong></div><div><span>Target zone</span><strong className="target-text">{signal.target}</strong></div><div><span>Risk stop</span><strong className="risk-text">{signal.stop}</strong></div><div><span>Risk / reward</span><strong>{signal.riskReward}</strong></div></div>
+              <div className="signal-details-grid"><div><span>Entry</span><strong>{signal.entry}</strong></div><div><span>TP · take profit</span><strong className="target-text">{signal.takeProfit}</strong></div><div><span>SL · stop loss</span><strong className="risk-text">{signal.stopLoss}</strong></div><div><span>Strength</span><strong>{signal.strength}%</strong></div></div>
               <div className="checklist"><span className="checklist-title">Confirmation checklist</span>{signal.checklist.map((item) => <div className="check-item" key={item}><span><Check className="h-3 w-3" /></span>{item}</div>)}</div>
-              <div className="risk-note"><ShieldAlert className="h-4 w-4" /><span><strong>Risk note</strong> — A high-confidence read can still fail. Define risk before entry and avoid increasing size to recover losses.</span></div>
+              <div className="signal-advice"><Lightbulb className="h-4 w-4" /><span><strong>Advice</strong> — {signal.advice}</span></div><div className="risk-note"><ShieldAlert className="h-4 w-4" /><span><strong>Risk note</strong> — A high-confidence read can still fail. Define risk before entry and avoid increasing size to recover losses.</span></div>
             </div>
           </div>
 

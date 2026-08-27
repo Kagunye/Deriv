@@ -25,3 +25,7 @@
 - [x] Add per-event AI impact scores to the market summary contract and response validation.
 - [x] Add News & events controls to filter by minimum score and sort highest-to-lowest or lowest-to-highest.
 - [x] Add fallback scores, empty states, and tests for event filtering behavior.
+
+- [x] Make signal outputs explicit with Entry, TP, SL, strength, and advice fields.
+- [x] Refine the signal card labels and advice presentation for rapid reading.
+- [x] Add tests covering explicit TP/SL/entry and advice output for long and short signals.

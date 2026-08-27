@@ -127,6 +127,10 @@ export type Signal = {
   entry: string;
   target: string;
   stop: string;
+  takeProfit: string;
+  stopLoss: string;
+  strength: number;
+  advice: string;
   riskReward: string;
   thesis: string;
   checklist: string[];

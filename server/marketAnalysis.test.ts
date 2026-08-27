@@ -16,12 +16,27 @@ describe("market analysis snapshot", () => {
     expect(snapshot.events.length).toBeGreaterThan(0);
   });
 
+  it("exposes explicit trade levels and advice for a short signal", () => {
+    const snapshot = buildMarketSnapshot("GBPJPY", "1h");
+
+    expect(snapshot.signal.direction).toBe("SHORT");
+    expect(snapshot.signal.entry).toContain("on confirmation");
+    expect(snapshot.signal.takeProfit).toBe(snapshot.signal.target);
+    expect(snapshot.signal.stopLoss).toBe(snapshot.signal.stop);
+    expect(snapshot.signal.strength).toBe(snapshot.signal.confidence);
+    expect(snapshot.signal.advice).toContain("retest");
+  });
+
   it("switches market context without exposing live credentials", () => {
     const snapshot = buildMarketSnapshot("XAUUSD", "4h");
 
     expect(snapshot.market.name).toBe("Gold / US Dollar");
     expect(snapshot.timeframe).toBe("4h");
     expect(snapshot.signal.entry).toContain("on confirmation");
+    expect(snapshot.signal.takeProfit).toBe(snapshot.signal.target);
+    expect(snapshot.signal.stopLoss).toBe(snapshot.signal.stop);
+    expect(snapshot.signal.strength).toBe(snapshot.signal.confidence);
+    expect(snapshot.signal.advice.length).toBeGreaterThan(20);
     expect(JSON.stringify(snapshot)).not.toContain("Kiburu");
     expect(JSON.stringify(snapshot)).not.toContain("25305222");
   });

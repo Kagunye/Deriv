@@ -86,6 +86,12 @@ function createSignal(symbol: string, price: number, precision: number, timefram
     entry: `${entry.toFixed(precision)} · on confirmation`,
     target: target.toFixed(precision),
     stop: stop.toFixed(precision),
+    takeProfit: target.toFixed(precision),
+    stopLoss: stop.toFixed(precision),
+    strength: confidence,
+    advice: isShort
+      ? "Wait for a retest and rejection before entry; keep risk defined at the stop and avoid chasing momentum."
+      : "Wait for a confirmed close above structure before entry; size to the stop and avoid chasing an extended candle.",
     riskReward: "1 : 2.1",
     thesis: isShort
       ? "Lower highs remain intact while momentum rolls over beneath the session VWAP. Wait for a clean retest before considering continuation."

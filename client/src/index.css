@@ -202,3 +202,8 @@ button:disabled { cursor: wait; opacity: .6; }
 .event-empty { display: flex; align-items: center; gap: 7px; padding: 15px 2px 7px; color: #9c958c; font-size: 10px; }
 .event-empty svg { color: #9286df; }
 @media (max-width: 385px) { .events-heading { align-items: flex-start; }.event-filters { width: 100%; }.event-filters select { max-width: none; flex: 1; } }
+
+.signal-advice { display: flex; align-items: flex-start; gap: 8px; margin-top: 12px; padding: 10px 11px; border: 1px solid #e4efcf; border-radius: 7px; color: #6d7c58; background: #f7fbe9; font-size: 10px; line-height: 1.45; }
+.signal-advice svg { flex: 0 0 auto; margin-top: 1px; color: #96bf4d; }
+.signal-advice strong { color: #68893e; font-weight: 700; }
+@media (max-width: 680px) { .signal-details-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .signal-advice { font-size: 9px; } }
