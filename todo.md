@@ -95,3 +95,7 @@
 - [x] Add an explicit BUY/SELL contract type to signal contracts, with WAIT remaining non-actionable.
 - [x] Display contract type in the main signal card and live signal board.
 - [x] Add mapping tests and verify TypeScript, Vitest, production build, and responsive UI.
+
+- [x] Add BUY/SELL/All contract-type filtering to the Live Signals board.
+- [x] Preserve strength ranking within filtered Live Signals results and add an empty state.
+- [x] Add filter helper tests and verify desktop/mobile UI, TypeScript, Vitest, and production build.

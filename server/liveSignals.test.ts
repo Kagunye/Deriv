@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildLiveSignals } from "./liveSignals";
-import { sortLiveSignals } from "../shared/liveSignals";
+import { filterLiveSignals, sortLiveSignals } from "../shared/liveSignals";
 
 describe("live signals", () => {
   it("aggregates current signals across supported markets in demo mode", () => {
@@ -12,6 +12,23 @@ describe("live signals", () => {
     expect(snapshot.rows.every((row) => row.entry && row.takeProfit && row.stopLoss)).toBe(true);
     expect(snapshot.rows.every((row) => row.status === "ACTIVE" || row.status === "WAIT")).toBe(true);
     expect(snapshot.rows.every((row) => row.contractType === (row.direction === "LONG" ? "BUY" : row.direction === "SHORT" ? "SELL" : "WAIT"))).toBe(true);
+  });
+
+  it("filters by BUY or SELL while preserving strength ranking", () => {
+    const rows = buildLiveSignals().rows;
+    const buyRows = filterLiveSignals(rows, "BUY");
+    const sellRows = filterLiveSignals(rows, "SELL");
+
+    expect(buyRows.length).toBeGreaterThan(0);
+    expect(sellRows.length).toBeGreaterThan(0);
+    expect(buyRows.every((row) => row.contractType === "BUY")).toBe(true);
+    expect(sellRows.every((row) => row.contractType === "SELL")).toBe(true);
+    expect(filterLiveSignals(rows, "ALL")).toEqual(sortLiveSignals(rows));
+    for (const filteredRows of [buyRows, sellRows]) {
+      for (let index = 1; index < filteredRows.length; index += 1) {
+        expect(filteredRows[index - 1]!.strength).toBeGreaterThanOrEqual(filteredRows[index]!.strength);
+      }
+    }
   });
 
   it("sorts stronger current signals first with a stable market tie-breaker", () => {

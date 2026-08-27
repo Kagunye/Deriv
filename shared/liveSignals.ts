@@ -1,6 +1,7 @@
 import type { SignalContractType } from "./marketAnalysis";
 
 export type LiveSignalStatus = "ACTIVE" | "WAIT";
+export type LiveContractFilter = "ALL" | "BUY" | "SELL";
 
 export type LiveSignalRow = {
   symbol: string;
@@ -27,4 +28,8 @@ export type LiveSignalsSnapshot = {
 
 export function sortLiveSignals(rows: LiveSignalRow[]) {
   return [...rows].sort((a, b) => b.strength - a.strength || a.marketName.localeCompare(b.marketName));
+}
+
+export function filterLiveSignals(rows: LiveSignalRow[], contractFilter: LiveContractFilter) {
+  return sortLiveSignals(contractFilter === "ALL" ? rows : rows.filter((row) => row.contractType === contractFilter));
 }
