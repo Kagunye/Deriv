@@ -1,5 +1,5 @@
 import { findMarket } from "../shared/marketAnalysis";
-import { calculateSignalAccuracy, HistoricalSignal, SignalHistory } from "../shared/signalHistory";
+import { buildEquityCurve, calculateSignalAccuracy, HistoricalSignal, SignalHistory } from "../shared/signalHistory";
 
 export function buildSignalHistory(symbol: string): SignalHistory {
   const market = findMarket(symbol);
@@ -32,5 +32,5 @@ export function buildSignalHistory(symbol: string): SignalHistory {
     } satisfies HistoricalSignal;
   });
 
-  return { demoMode: true, symbol: market.symbol, ...calculateSignalAccuracy(records), records };
+  return { demoMode: true, symbol: market.symbol, ...calculateSignalAccuracy(records), records, equityCurve: buildEquityCurve(records) };
 }

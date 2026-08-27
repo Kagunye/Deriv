@@ -53,7 +53,10 @@ import { scoreAndSortEvents } from "../../../shared/eventScoring";
 import {
   Area,
   AreaChart,
+  Bar,
   CartesianGrid,
+  Cell,
+  ComposedChart,
   Line,
   ReferenceLine,
   ResponsiveContainer,
@@ -389,6 +392,27 @@ function SignalHistoryPanel({ history, marketName, isLoading, hasError, onRetry 
     <div className="panel-header history-header"><div><div className="panel-kicker"><BookOpen className="h-3.5 w-3.5" /> Signal history</div><h2>Past signal review</h2><p>Review prior demo signals for {marketName}; accuracy is descriptive, not predictive.</p></div><span className="history-demo-chip">Demo backfill</span></div>
     {viewState === "loading" ? <div className="history-loading">Loading prior signal records…</div> : viewState === "error" ? <div className="history-state"><CircleHelp className="h-4 w-4" /><div><strong>History is temporarily unavailable.</strong><span>Try loading the demo records again.</span></div><button onClick={onRetry}>Retry</button></div> : viewState === "empty" ? <div className="history-state"><BookOpen className="h-4 w-4" /><div><strong>No prior signals yet.</strong><span>Historical outcomes will appear after the first completed signal.</span></div></div> : <>
       <div className="history-summary"><div className="history-accuracy"><span>Historical accuracy</span><strong>{history!.accuracy}%</strong><small>{history!.wins} wins · {history!.losses} losses · {history!.open} open</small></div><div className="history-stat"><span>Reviewed</span><strong>{history!.total}</strong><small>signals</small></div><div className="history-stat"><span>Avg result</span><strong>{formatResultR(history!.records)}</strong><small>closed R</small></div><div className="history-note"><ShieldAlert className="h-3.5 w-3.5" /><span>Demo outcomes are illustrative. Live history will be calculated from connected market data.</span></div></div>
+      <div className="equity-wrap">
+        <div className="equity-header"><div className="panel-kicker">Performance</div><h3>Cumulative equity curve</h3></div>
+        <div className="equity-chart">
+          <ResponsiveContainer width="100%" height="100%">
+            <ComposedChart data={history!.equityCurve} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
+              <defs>
+                <linearGradient id="equityFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#b8ed63" stopOpacity={0.15} /><stop offset="100%" stopColor="#b8ed63" stopOpacity={0.01} /></linearGradient>
+              </defs>
+              <CartesianGrid stroke="#ece9e2" strokeDasharray="2 5" vertical={false} />
+              <XAxis dataKey="label" axisLine={false} tickLine={false} tick={{ fill: "#96918a", fontSize: 9, fontFamily: "DM Mono" }} dy={8} />
+              <YAxis axisLine={false} tickLine={false} tick={{ fill: "#96918a", fontSize: 9, fontFamily: "DM Mono" }} tickFormatter={(v) => `${v > 0 ? "+" : ""}${v}R`} />
+              <ChartTooltip content={<EquityTooltip />} cursor={{ stroke: "#bab4aa", strokeDasharray: "4 4" }} />
+              <ReferenceLine y={0} stroke="#d7d1c8" strokeWidth={1} />
+              <Area type="monotone" dataKey="cumulativeR" stroke="#96bf4d" strokeWidth={2} fill="url(#equityFill)" activeDot={{ r: 4, fill: "#96bf4d", stroke: "#fff", strokeWidth: 2 }} />
+              <Bar dataKey="resultR" barSize={4} radius={[2, 2, 0, 0]}>
+                {history!.equityCurve.map((entry, index) => <Cell key={`bar-${index}`} fill={entry.resultR && entry.resultR > 0 ? "#b8ed63" : "#efaa67"} />)}
+              </Bar>
+            </ComposedChart>
+          </ResponsiveContainer>
+        </div>
+      </div>
       <div className="history-table" role="table" aria-label={`Signal history for ${marketName}`}><div className="history-row history-head" role="row"><span>Signal</span><span>Entry</span><span>TP</span><span>SL</span><span>Strength</span><span>Outcome</span><span>Result</span></div>{history!.records.map((record) => <div className="history-row" role="row" key={record.id}><div className="history-signal"><strong className={record.direction === "LONG" ? "long-text" : "short-text"}>{record.direction}</strong><span>{formatHistoryDate(record.closedAt)} · {record.timeframe}</span></div><span>{record.entry}</span><span className="target-text">{record.takeProfit}</span><span className="risk-text">{record.stopLoss}</span><span className="history-strength">{record.strength}%</span><span className={`history-outcome outcome-${record.outcome === "TP hit" ? "win" : record.outcome === "SL hit" ? "loss" : "open"}`}>{record.outcome}</span><span className={record.resultR !== null && record.resultR > 0 ? "long-text" : record.resultR !== null && record.resultR < 0 ? "short-text" : "muted-text"}>{record.resultR === null ? "—" : `${record.resultR > 0 ? "+" : ""}${record.resultR.toFixed(1)}R`}</span></div>)}</div>
     </>}
   </section>;
@@ -396,6 +420,12 @@ function SignalHistoryPanel({ history, marketName, isLoading, hasError, onRetry 
 
 function formatHistoryDate(value: string) {
   return new Date(value).toLocaleDateString([], { month: "short", day: "numeric" });
+}
+
+function EquityTooltip({ active, payload, label }: { active?: boolean; payload?: Array<{ value?: number; dataKey?: string; payload: import("../../../shared/signalHistory").EquityPoint }>; label?: string }) {
+  if (!active || !payload?.length) return null;
+  const point = payload[0].payload;
+  return <div className="chart-tooltip"><span>{label}</span><strong>{point.cumulativeR > 0 ? "+" : ""}{point.cumulativeR.toFixed(2)}R</strong><small>Cumulative performance</small></div>;
 }
 
 function formatResultR(records: SignalHistory["records"]) {

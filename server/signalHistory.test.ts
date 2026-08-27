@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildSignalHistory } from "./signalHistory";
-import { calculateSignalAccuracy, getSignalHistoryViewState } from "../shared/signalHistory";
+import { buildEquityCurve, calculateSignalAccuracy, getSignalHistoryViewState } from "../shared/signalHistory";
 import { appRouter } from "./routers";
 import type { TrpcContext } from "./_core/context";
 
@@ -41,6 +41,18 @@ describe("signal history", () => {
 
     expect(history.symbol).toBe("GBPJPY");
     expect(history.records.every((record) => record.symbol === "GBPJPY")).toBe(true);
+  });
+
+  it("builds an ordered cumulative equity curve and treats open signals as flat", () => {
+    const records = buildSignalHistory("EURUSD").records;
+    const curve = buildEquityCurve(records);
+
+    expect(curve).toHaveLength(records.length);
+    expect(curve[0]?.date).toBe("2026-08-19T00:00:00.000Z");
+    expect(curve[0]?.cumulativeR).toBe(2.1);
+    expect(curve[3]?.resultR).toBe(null);
+    expect(curve[3]?.cumulativeR).toBe(curve[2]?.cumulativeR);
+    expect(curve.at(-1)?.cumulativeR).toBe(8.5);
   });
 
   it("distinguishes loading, error, empty, and ready states", () => {

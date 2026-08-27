@@ -15,6 +15,13 @@ export type HistoricalSignal = {
   resultR: number | null;
 };
 
+export type EquityPoint = {
+  date: string;
+  label: string;
+  cumulativeR: number;
+  resultR: number | null;
+};
+
 export type SignalHistoryViewState = "loading" | "error" | "empty" | "ready";
 
 export type SignalHistory = {
@@ -26,6 +33,7 @@ export type SignalHistory = {
   open: number;
   total: number;
   records: HistoricalSignal[];
+  equityCurve: EquityPoint[];
 };
 
 export function getSignalHistoryViewState({ isLoading, hasError, history }: { isLoading: boolean; hasError: boolean; history?: SignalHistory }): SignalHistoryViewState {
@@ -33,6 +41,21 @@ export function getSignalHistoryViewState({ isLoading, hasError, history }: { is
   if (hasError) return "error";
   if (!history || history.records.length === 0) return "empty";
   return "ready";
+}
+
+export function buildEquityCurve(records: HistoricalSignal[]): EquityPoint[] {
+  let cumulativeR = 0;
+  return [...records]
+    .sort((a, b) => a.closedAt.localeCompare(b.closedAt))
+    .map((record) => {
+      cumulativeR = Math.round((cumulativeR + (record.resultR ?? 0)) * 100) / 100;
+      return {
+        date: record.closedAt,
+        label: new Date(record.closedAt).toLocaleDateString("en-US", { month: "short", day: "numeric" }),
+        cumulativeR,
+        resultR: record.resultR,
+      };
+    });
 }
 
 export function calculateSignalAccuracy(records: HistoricalSignal[]) {

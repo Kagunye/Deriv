@@ -38,3 +38,7 @@
 - [x] Make demo signal-history timestamps deterministic across identical inputs.
 - [x] Add explicit Signal History error and empty states.
 - [x] Add procedure-level selected-market filtering coverage and history failure-state coverage.
+
+- [x] Add cumulative equity-curve data to the signal-history contract.
+- [x] Build an equity-curve chart showing cumulative R performance over historical signal dates.
+- [x] Add tests for cumulative performance transformation and flat/open-result handling.
