@@ -193,3 +193,16 @@ export function formatPrice(value: number, precision: number) {
     maximumFractionDigits: precision,
   });
 }
+
+
+export const DERIV_STREAM_SYMBOLS: Record<string, string> = {
+  "Volatility 75 Index": "R_75",
+  "Crash 500 Index": "C_500",
+  "Boom 1000 Index": "B_1000",
+  "Step Index": "stpRNG",
+  EURUSD: "frxEURUSD",
+  GBPJPY: "frxGBPJPY",
+  USDJPY: "frxUSDJPY",
+  XAUUSD: "frxXAUUSD",
+  "Brent Crude Oil": "frxUKOIL",
+};

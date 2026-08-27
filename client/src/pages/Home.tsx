@@ -1,5 +1,7 @@
 import { startLogin } from "@/const";
 import { trpc } from "@/lib/trpc";
+import { connectDerivTickStream } from "@/lib/derivStream";
+import type { DerivStreamStatus } from "@/lib/derivStream";
 import {
   Activity,
   ArrowDownRight,
@@ -36,6 +38,7 @@ import {
   formatPrice,
   MarketDefinition,
   MarketGroup,
+  DERIV_STREAM_SYMBOLS,
   MARKETS,
   TIMEFRAMES,
   Timeframe,
@@ -118,15 +121,33 @@ export default function Home() {
   const [lastRefreshed, setLastRefreshed] = useState("just now");
   const [liveAlerts, setLiveAlerts] = useState<BrowserAlert[]>([]);
   const [browserPermission, setBrowserPermission] = useState<BrowserPermission>("default");
+  const [liveQuotes, setLiveQuotes] = useState<Record<string, { price: number; epoch: number }>>({});
+  const [liveFeedStatus, setLiveFeedStatus] = useState<DerivStreamStatus>("connecting");
 
   const queryInput = useMemo(() => ({ symbol, timeframe }), [symbol, timeframe]);
   const historyInput = useMemo(() => ({ symbol }), [symbol]);
   const snapshotQuery = trpc.market.snapshot.useQuery(queryInput);
   const historyQuery = trpc.market.history.useQuery(historyInput);
   const liveSignalsQuery = trpc.market.liveSignals.useQuery(undefined, { refetchInterval: 15000, staleTime: 0 });
+  const liveSignals = useMemo(() => {
+    if (!liveSignalsQuery.data) return undefined;
+    return {
+      ...liveSignalsQuery.data,
+      demoMode: liveFeedStatus !== "connected",
+      sourceStatus: liveFeedStatus === "connected" ? "LIVE_READY" as const : "DEMO_DATA" as const,
+      rows: liveSignalsQuery.data.rows.map((row) => {
+        const liveQuote = liveQuotes[row.symbol];
+        if (!liveQuote) return row;
+        const precision = MARKETS.find((market) => market.symbol === row.symbol)?.precision ?? 5;
+        return { ...row, currentPrice: liveQuote.price.toFixed(precision), updatedAt: new Date(liveQuote.epoch * 1000).toISOString() };
+      }),
+    };
+  }, [liveFeedStatus, liveQuotes, liveSignalsQuery.data]);
   const aiSummaryQuery = trpc.market.aiSummary.useQuery(queryInput, { enabled: false, retry: 1 });
   const snapshot = snapshotQuery.data;
   const currentMarket = snapshot?.market ?? MARKETS.find((market) => market.symbol === symbol) ?? MARKETS[0];
+  const selectedLiveQuote = liveQuotes[symbol];
+  const isLiveConnected = liveFeedStatus === "connected";
   const aiEventScores = aiSummaryQuery.data?.eventScores;
   const visibleEvents = useMemo(() => snapshot ? scoreAndSortEvents(snapshot.events, aiEventScores, eventScoreFilter, eventSort) : [], [aiEventScores, eventScoreFilter, eventSort, snapshot]);
 
@@ -138,17 +159,23 @@ export default function Home() {
   }, []);
 
   useEffect(() => {
-    if (browserPermission !== "granted" || !liveSignalsQuery.data) return;
-    const { triggered, nextAlerts } = evaluateBrowserAlerts(liveAlerts, liveSignalsQuery.data.rows);
+    const subscriptions = MARKETS.map((market) => ({ internalSymbol: market.symbol, derivSymbol: DERIV_STREAM_SYMBOLS[market.symbol] })).filter((item): item is { internalSymbol: string; derivSymbol: string } => Boolean(item.derivSymbol));
+    const stream = connectDerivTickStream(subscriptions, (tick) => setLiveQuotes((current) => ({ ...current, [tick.symbol]: { price: tick.quote, epoch: tick.epoch } })), setLiveFeedStatus);
+    return () => stream.close();
+  }, []);
+
+  useEffect(() => {
+    if (browserPermission !== "granted" || !liveSignals) return;
+    const { triggered, nextAlerts } = evaluateBrowserAlerts(liveAlerts, liveSignals.rows);
     if (!triggered.length) return;
     setLiveAlerts(nextAlerts);
     window.localStorage.setItem(LIVE_ALERTS_STORAGE_KEY, serializeBrowserAlerts(nextAlerts));
     triggered.forEach((alert) => {
-      const row = liveSignalsQuery.data?.rows.find((candidate) => candidate.symbol === alert.symbol);
+      const row = liveSignals?.rows.find((candidate) => candidate.symbol === alert.symbol);
       if (row && browserPermission === "granted" && "Notification" in window) new Notification(`Entry reached · ${row.marketName}`, { body: `${row.direction} setup is near ${row.entry}. Review TP ${row.takeProfit} and SL ${row.stopLoss}.` });
       toast.success(`Entry reached · ${alert.marketName}`, { description: `The ${alert.direction} signal is near its configured entry.` });
     });
-  }, [browserPermission, liveAlerts, liveSignalsQuery.data]);
+  }, [browserPermission, liveAlerts, liveSignals]);
 
   useEffect(() => {
     setAlert((current) => updateAlertPreferences(current, { market: symbol, priceThreshold: current.market === symbol ? current.priceThreshold : currentMarket.price }));
@@ -308,16 +335,16 @@ export default function Home() {
             </div>
           </div>
           <div className="topbar-actions">
-            <div className="demo-pill"><span className="pulse-dot" /> Demo data <span className="pill-divider" /> <span className="pill-status">Live UI</span></div>
+            <div className={`demo-pill ${isLiveConnected ? "live-connected-pill" : ""}`}><span className="pulse-dot" /> {isLiveConnected ? "Deriv live" : "Demo data"} <span className="pill-divider" /> <span className="pill-status">Live UI</span></div>
             <button className="icon-button" onClick={() => toast("Workspace settings", { description: "Theme and connector settings will live here." })} aria-label="Workspace settings"><Settings2 className="h-[17px] w-[17px]" /></button>
             <button className="avatar-button" onClick={() => startLogin()} aria-label="Sign in"><span>JD</span></button>
           </div>
         </header>
 
-        <div className="demo-banner">
+        <div className={`demo-banner ${isLiveConnected ? "live-banner" : ""}`}>
           <div className="banner-icon"><Sparkles className="h-4 w-4" /></div>
-          <div><strong>Demo mode is on.</strong> Prices, signals, news, and events are illustrative. Connect a Deriv data source to use live market context.</div>
-          <button className="banner-link" onClick={() => toast("Live connection", { description: "The adapter boundary is ready for a future secure Deriv connection." })}>How it works <ExternalLink className="h-3.5 w-3.5" /></button>
+          <div>{isLiveConnected ? <><strong>Deriv live feed connected.</strong> Streaming public quotes are updating the Live Signals board and entry-alert monitor. Analysis context remains demo-generated until live candles and events are connected.</> : <><strong>Demo mode is on.</strong> Prices, signals, news, and events are illustrative. Connect a Deriv data source to use live market context.</>}</div>
+          <button className="banner-link" onClick={() => toast("Deriv public stream", { description: "Live quotes are connected without account access. Analysis context remains demo-generated until live candles and events are connected." })}>How it works <ExternalLink className="h-3.5 w-3.5" /></button>
         </div>
 
         <section className="market-hero">
@@ -337,14 +364,14 @@ export default function Home() {
           </div>
           <div className="hero-price">
             <div className="hero-price-label">Indicative price <span className="price-live-dot" /></div>
-            <div className="hero-price-value">{formatPrice(currentMarket.price, currentMarket.precision)}</div>
+            <div className="hero-price-value">{formatPrice(selectedLiveQuote?.price ?? currentMarket.price, currentMarket.precision)}</div>
             <div className={`hero-price-change ${currentMarket.change >= 0 ? "positive" : "negative"}`}>
               {currentMarket.change >= 0 ? <ArrowUpRight className="h-4 w-4" /> : <ArrowDownRight className="h-4 w-4" />}
               {Math.abs(currentMarket.change).toFixed(2)}% <span>today</span>
             </div>
           </div>
           <div className="hero-meta">
-            <div className="hero-meta-item"><span>Last refresh</span><strong>{lastRefreshed}</strong></div>
+            <div className="hero-meta-item"><span>{isLiveConnected ? "Last live tick" : "Last refresh"}</span><strong>{selectedLiveQuote ? new Date(selectedLiveQuote.epoch * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" }) : lastRefreshed}</strong></div>
             <button className="refresh-button" onClick={handleRefresh} disabled={snapshotQuery.isFetching}><RefreshCw className={`h-4 w-4 ${snapshotQuery.isFetching ? "spin" : ""}`} /> Refresh</button>
           </div>
         </section>
@@ -423,7 +450,7 @@ export default function Home() {
           </aside>
         </section>
 
-        <LiveSignalsPanel snapshot={liveSignalsQuery.data} isLoading={liveSignalsQuery.isLoading} hasError={Boolean(liveSignalsQuery.error)} onRetry={() => liveSignalsQuery.refetch()} onSelectMarket={handleMarketChange} browserPermission={browserPermission} armedAlerts={liveAlerts} onEnableBrowserAlerts={handleEnableBrowserAlerts} onToggleAlert={handleToggleLiveAlert} />
+        <LiveSignalsPanel snapshot={liveSignals} isLoading={liveSignalsQuery.isLoading} hasError={Boolean(liveSignalsQuery.error)} onRetry={() => liveSignalsQuery.refetch()} onSelectMarket={handleMarketChange} browserPermission={browserPermission} armedAlerts={liveAlerts} onEnableBrowserAlerts={handleEnableBrowserAlerts} onToggleAlert={handleToggleLiveAlert} />
 
         <SignalHistoryPanel history={historyQuery.data} marketName={currentMarket.name} isLoading={historyQuery.isLoading} hasError={Boolean(historyQuery.error)} onRetry={() => historyQuery.refetch()} />
 
@@ -436,7 +463,7 @@ export default function Home() {
 function LiveSignalsPanel({ snapshot, isLoading, hasError, onRetry, onSelectMarket, browserPermission, armedAlerts, onEnableBrowserAlerts, onToggleAlert }: { snapshot?: LiveSignalsSnapshot; isLoading: boolean; hasError: boolean; onRetry: () => void; onSelectMarket: (symbol: string) => void; browserPermission: BrowserPermission; armedAlerts: BrowserAlert[]; onEnableBrowserAlerts: () => void; onToggleAlert: (row: LiveSignalRow) => void }) {
   return <section className="panel live-signals-panel">
     <div className="panel-header live-signals-header"><div><div className="panel-kicker"><Activity className="h-3.5 w-3.5" /> Live signals</div><h2>Current signal board</h2><p>Active market reads across the supported universe, ranked by strength.</p></div><div className="live-header-actions"><button className={`browser-alert-button ${browserPermission === "granted" ? "enabled" : ""}`} onClick={onEnableBrowserAlerts}><Bell className="h-3.5 w-3.5" />{browserPermission === "granted" ? "Browser alerts on" : browserPermission === "denied" ? "Allow in settings" : "Enable browser alerts"}</button><div className="live-status"><span className="status-dot green" />{snapshot?.sourceStatus === "DEMO_DATA" ? "Demo feed" : "Live ready"}</div></div></div>
-    {isLoading ? <div className="history-loading">Refreshing current signal board…</div> : hasError ? <div className="history-state"><CircleHelp className="h-4 w-4" /><div><strong>Signal board is temporarily unavailable.</strong><span>Try refreshing the current market reads.</span></div><button onClick={onRetry}>Retry</button></div> : snapshot?.rows.length ? <><div className="live-signals-disclosure"><Zap className="h-3.5 w-3.5" /> Demo signals are illustrative and live-ready; no trade execution is connected.</div><div className="live-signals-table" role="table" aria-label="Current market signals"><div className="live-signal-row live-signal-head" role="row"><span>Market</span><span>Bias</span><span>Entry</span><span>TP</span><span>SL</span><span>Strength</span><span>Frame</span><span>Status</span><span>Alert</span></div>{snapshot.rows.map((row) => <div className="live-signal-row" role="row" key={row.symbol}><button className="live-market live-market-button" onClick={() => onSelectMarket(row.symbol)}><strong>{row.marketName}</strong><small>{row.group}</small></button><span className={row.direction === "LONG" ? "long-text" : row.direction === "SHORT" ? "short-text" : "muted-text"}>{row.direction}</span><span>{row.entry}</span><span className="target-text">{row.takeProfit}</span><span className="risk-text">{row.stopLoss}</span><span className="live-strength"><i style={{ width: `${row.strength}%` }} /><b>{row.strength}%</b></span><span>{row.timeframe}</span><span className={`live-status-tag ${row.status === "ACTIVE" ? "active" : "waiting"}`}>{row.status}</span><button type="button" className={`live-alert-toggle ${armedAlerts.some((alert) => alert.symbol === row.symbol && alert.enabled) ? "armed" : ""}`} onClick={() => onToggleAlert(row)} aria-pressed={armedAlerts.some((alert) => alert.symbol === row.symbol && alert.enabled)} aria-label={`${armedAlerts.some((alert) => alert.symbol === row.symbol && alert.enabled) ? "Disable" : "Enable"} entry alert for ${row.marketName}`}><Bell className="h-3 w-3" />{armedAlerts.some((alert) => alert.symbol === row.symbol && alert.enabled) ? "Armed" : "Alert"}</button></div>)}</div><div className="live-signals-footer"><span>Last board update: {new Date(snapshot.generatedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</span><span>Click a market name to open its full analysis</span></div></> : <div className="history-state"><Activity className="h-4 w-4" /><div><strong>No current signals available.</strong><span>New signal rows will appear when the feed returns a market read.</span></div></div>}
+    {isLoading ? <div className="history-loading">Refreshing current signal board…</div> : hasError ? <div className="history-state"><CircleHelp className="h-4 w-4" /><div><strong>Signal board is temporarily unavailable.</strong><span>Try refreshing the current market reads.</span></div><button onClick={onRetry}>Retry</button></div> : snapshot?.rows.length ? <><div className="live-signals-disclosure"><Zap className="h-3.5 w-3.5" /> {snapshot.demoMode ? "Demo signals are illustrative; no live quote stream is currently available." : "Public Deriv quotes are streaming; analysis levels remain informational and no trade execution is connected."}</div><div className="live-signals-table" role="table" aria-label="Current market signals"><div className="live-signal-row live-signal-head" role="row"><span>Market</span><span>Live</span><span>Bias</span><span>Entry</span><span>TP</span><span>SL</span><span>Strength</span><span>Frame</span><span>Status</span><span>Alert</span></div>{snapshot.rows.map((row) => <div className="live-signal-row" role="row" key={row.symbol}><button className="live-market live-market-button" onClick={() => onSelectMarket(row.symbol)}><strong>{row.marketName}</strong><small>{row.group}</small></button><span className="live-quote"><strong>{row.currentPrice}</strong><small>{new Date(row.updatedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" })}</small></span><span className={row.direction === "LONG" ? "long-text" : row.direction === "SHORT" ? "short-text" : "muted-text"}>{row.direction}</span><span>{row.entry}</span><span className="target-text">{row.takeProfit}</span><span className="risk-text">{row.stopLoss}</span><span className="live-strength"><i style={{ width: `${row.strength}%` }} /><b>{row.strength}%</b></span><span>{row.timeframe}</span><span className={`live-status-tag ${row.status === "ACTIVE" ? "active" : "waiting"}`}>{row.status}</span><button type="button" className={`live-alert-toggle ${armedAlerts.some((alert) => alert.symbol === row.symbol && alert.enabled) ? "armed" : ""}`} onClick={() => onToggleAlert(row)} aria-pressed={armedAlerts.some((alert) => alert.symbol === row.symbol && alert.enabled)} aria-label={`${armedAlerts.some((alert) => alert.symbol === row.symbol && alert.enabled) ? "Disable" : "Enable"} entry alert for ${row.marketName}`}><Bell className="h-3 w-3" />{armedAlerts.some((alert) => alert.symbol === row.symbol && alert.enabled) ? "Armed" : "Alert"}</button></div>)}</div><div className="live-signals-footer"><span>Last board update: {new Date(snapshot.generatedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</span><span>Click a market name to open its full analysis</span></div></> : <div className="history-state"><Activity className="h-4 w-4" /><div><strong>No current signals available.</strong><span>New signal rows will appear when the feed returns a market read.</span></div></div>}
   </section>;
 }
 

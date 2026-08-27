@@ -1,0 +1,10 @@
+# Deriv streaming integration notes
+
+Official Deriv documentation confirms that tick streaming is a market-data endpoint and supports subscribing to a specific symbol. The official JavaScript example uses `wss://ws.binaryws.com/websockets/v3`, sends `{ ticks: "1HZ100V", subscribe: 1, req_id: 2 }`, and reads `data.tick.quote` plus `data.tick.epoch` from messages with `msg_type: "tick"`.
+
+Deriv’s newer public Options WebSocket endpoint is documented as `https://api.derivws.com/trading/v1/options/ws/public` with no authentication for public market data, but the legacy-compatible JavaScript examples use the `ws.binaryws.com/websockets/v3` endpoint for the tick API and support synthetic symbols. This project will use a browser-side public tick adapter for open-dashboard monitoring, with graceful demo fallback when the feed or browser WebSocket is unavailable. No authenticated account actions or trade execution are included.
+
+References:
+- https://developers.deriv.com/docs/data/ticks/
+- https://developers.deriv.com/docs/examples/
+- https://developers.deriv.com/docs/options/ws-public/

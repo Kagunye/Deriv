@@ -1,0 +1,83 @@
+export type DerivTick = {
+  symbol: string;
+  quote: number;
+  epoch: number;
+};
+
+export type DerivStreamStatus = "connecting" | "connected" | "reconnecting" | "error" | "closed";
+
+export type DerivStreamController = {
+  close: () => void;
+};
+
+export function getDerivReconnectDelay(attempt: number) {
+  return Math.min(1000 * 2 ** Math.min(Math.max(attempt, 1), 5), 30000);
+}
+
+export function getDerivSourceStatus(status: DerivStreamStatus) {
+  return status === "connected" ? "LIVE_READY" as const : "DEMO_DATA" as const;
+}
+
+const DERIV_TICK_ENDPOINT = "wss://api.derivws.com/trading/v1/options/ws/public";
+
+export function parseDerivTickMessage(raw: string, subscriptions: Array<{ internalSymbol: string; derivSymbol: string }>): DerivTick | undefined {
+  try {
+    const data = JSON.parse(raw) as { msg_type?: string; tick?: { symbol?: string; quote?: number; epoch?: number } };
+    if (data.msg_type !== "tick" || !data.tick?.symbol || typeof data.tick.quote !== "number" || typeof data.tick.epoch !== "number") return undefined;
+    const subscription = subscriptions.find((candidate) => candidate.derivSymbol === data.tick?.symbol);
+    return subscription ? { symbol: subscription.internalSymbol, quote: data.tick.quote, epoch: data.tick.epoch } : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+export function connectDerivTickStream(subscriptions: Array<{ internalSymbol: string; derivSymbol: string }>, onTick: (tick: DerivTick) => void, onStatus: (status: DerivStreamStatus) => void): DerivStreamController {
+  let socket: WebSocket | null = null;
+  let reconnectTimer: number | undefined;
+  let closedByUser = false;
+  let reconnectAttempt = 0;
+
+  const connect = () => {
+    if (closedByUser || typeof WebSocket === "undefined") {
+      onStatus("error");
+      return;
+    }
+    onStatus(reconnectAttempt ? "reconnecting" : "connecting");
+    socket = new WebSocket(DERIV_TICK_ENDPOINT);
+    socket.onopen = () => {
+      reconnectAttempt = 0;
+      onStatus("connected");
+      subscriptions.forEach(({ derivSymbol }, index) => socket?.send(JSON.stringify({ ticks: derivSymbol, subscribe: 1, req_id: index + 1 })));
+    };
+    socket.onmessage = (event) => {
+      try {
+        const tick = parseDerivTickMessage(event.data, subscriptions);
+        if (tick) onTick(tick);
+      } catch {
+        onStatus("error");
+      }
+    };
+    socket.onerror = () => onStatus("error");
+    socket.onclose = () => {
+      socket = null;
+      if (closedByUser) {
+        onStatus("closed");
+        return;
+      }
+      reconnectAttempt += 1;
+      const delay = getDerivReconnectDelay(reconnectAttempt);
+      reconnectTimer = window.setTimeout(connect, delay);
+    };
+  };
+
+  connect();
+
+  return {
+    close: () => {
+      closedByUser = true;
+      if (reconnectTimer) window.clearTimeout(reconnectTimer);
+      socket?.close();
+      socket = null;
+    },
+  };
+}

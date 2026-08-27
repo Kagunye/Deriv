@@ -63,3 +63,13 @@
 - [x] Add an end-to-end-style repeated-poll test proving an entry alert transitions to triggered after the first hit and stays suppressed on later polls.
 
 - [x] Add an integration-style alert-monitoring evaluator covering successive live-signal snapshots, persisted state transitions, and one-shot suppression.
+
+- [x] Review Deriv streaming API requirements and choose a browser-safe live-data boundary.
+- [x] Add a Deriv streaming adapter with connection, reconnect, subscription, and fallback states.
+- [x] Use live quotes for signal-board prices and entry-alert evaluation when available.
+- [x] Add tests for quote parsing, reconnect/fallback behavior, and live entry-hit alerts.
+
+- [x] Render the streamed current price and last live tick in each Live Signals row.
+- [x] Add reconnect and fallback status tests for connection error and close handling.
+
+- [x] Add adapter-level tests that simulate WebSocket error and close events, verify reconnect scheduling, and confirm demo fallback status transitions.

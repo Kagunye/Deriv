@@ -228,3 +228,7 @@ button:disabled { cursor: wait; opacity: .6; }
 @media (max-width: 680px) { .live-header-actions { align-items: flex-end; flex-direction: column; }.browser-alert-button { font-size: 7px; }.live-signals-disclosure { align-items: flex-start; flex-direction: column; } }
 
 .live-market-button { display: grid; gap: 3px; padding: 0; border: 0; color: inherit; background: transparent; text-align: left; cursor: pointer; }.live-market-button:hover strong { color: #6556c7; text-decoration: underline; text-underline-offset: 2px; }.live-signal-row:focus-within { outline: 2px solid #cfc7f5; outline-offset: -2px; }.live-alert-toggle:focus-visible, .browser-alert-button:focus-visible, .live-market-button:focus-visible { outline: 2px solid #8e80e0; outline-offset: 2px; }
+
+.live-connected-pill { border-color: #d5e7b7; color: #628b3f; background: #f7fbeF; }.live-banner { border-color: #d6e8bc; color: #66864a; background: #f6faed; }.live-banner .banner-icon { color: #78a548; background: #e8f5d5; }.live-banner strong { color: #5d8137; }
+
+.live-signal-row { grid-template-columns: 1.45fr .9fr .72fr .9fr .9fr .9fr 1.08fr .55fr .72fr .62fr; }.live-quote { display: grid; gap: 2px; color: #5d5953; font-family: "DM Mono", monospace; }.live-quote strong { color: #6e5fd0; font-size: 10px; }.live-quote small { color: #aaa39a; font-size: 8px; }

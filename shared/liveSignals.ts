@@ -16,7 +16,7 @@ export type LiveSignalRow = {
 };
 
 export type LiveSignalsSnapshot = {
-  demoMode: true;
+  demoMode: boolean;
   sourceStatus: "DEMO_DATA" | "LIVE_READY";
   generatedAt: string;
   rows: LiveSignalRow[];
