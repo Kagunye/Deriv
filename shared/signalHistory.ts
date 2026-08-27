@@ -1,3 +1,5 @@
+import type { SignalContractType } from "./marketAnalysis";
+
 export type SignalOutcome = "TP hit" | "SL hit" | "Open";
 
 export type HistoricalSignal = {
@@ -7,6 +9,7 @@ export type HistoricalSignal = {
   timeframe: string;
   closedAt: string;
   direction: "LONG" | "SHORT";
+  contractType: SignalContractType;
   entry: string;
   takeProfit: string;
   stopLoss: string;

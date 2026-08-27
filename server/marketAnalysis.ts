@@ -1,5 +1,6 @@
 import {
   ChartPoint,
+  contractTypeForDirection,
   EconomicEvent,
   findMarket,
   MarketSnapshot,
@@ -77,9 +78,11 @@ function createSignal(symbol: string, price: number, precision: number, timefram
   const target = round(isShort ? price - unit * 2.1 : price + unit * 2.1, precision);
   const stop = round(isShort ? price + unit : price - unit, precision);
   const confidence = isShort ? 74 : symbol.includes("Volatility") ? 82 : 78;
+  const direction = confidence >= 70 ? (isShort ? "SHORT" : "LONG") : "WAIT";
 
   return {
-    direction: confidence >= 70 ? (isShort ? "SHORT" : "LONG") : "WAIT",
+    direction,
+    contractType: contractTypeForDirection(direction),
     label: confidence >= 70 ? (isShort ? "Bearish continuation" : "Trend continuation") : "No clean setup",
     confidence,
     horizon: timeframe === "5m" || timeframe === "15m" ? "Next 2–6 candles" : "Next 1–3 sessions",

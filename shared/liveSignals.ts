@@ -1,3 +1,5 @@
+import type { SignalContractType } from "./marketAnalysis";
+
 export type LiveSignalStatus = "ACTIVE" | "WAIT";
 
 export type LiveSignalRow = {
@@ -6,6 +8,7 @@ export type LiveSignalRow = {
   group: string;
   currentPrice: string;
   direction: "LONG" | "SHORT" | "WAIT";
+  contractType: SignalContractType;
   entry: string;
   takeProfit: string;
   stopLoss: string;

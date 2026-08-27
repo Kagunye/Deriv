@@ -1,4 +1,4 @@
-import { findMarket } from "../shared/marketAnalysis";
+import { contractTypeForDirection, findMarket } from "../shared/marketAnalysis";
 import { buildEquityCurve, calculateSignalAccuracy, HistoricalSignal, SignalHistory } from "../shared/signalHistory";
 
 export function buildSignalHistory(symbol: string): SignalHistory {
@@ -23,6 +23,7 @@ export function buildSignalHistory(symbol: string): SignalHistory {
       timeframe: index % 2 === 0 ? "1h" : "4h",
       closedAt: new Date(demoHistoryAnchor - (index + 1) * 86_400_000).toISOString(),
       direction,
+      contractType: contractTypeForDirection(direction),
       entry: entry.toFixed(market.precision),
       takeProfit: takeProfit.toFixed(market.precision),
       stopLoss: stopLoss.toFixed(market.precision),

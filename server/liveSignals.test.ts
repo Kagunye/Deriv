@@ -11,6 +11,7 @@ describe("live signals", () => {
     expect(snapshot.rows.length).toBeGreaterThan(3);
     expect(snapshot.rows.every((row) => row.entry && row.takeProfit && row.stopLoss)).toBe(true);
     expect(snapshot.rows.every((row) => row.status === "ACTIVE" || row.status === "WAIT")).toBe(true);
+    expect(snapshot.rows.every((row) => row.contractType === (row.direction === "LONG" ? "BUY" : row.direction === "SHORT" ? "SELL" : "WAIT"))).toBe(true);
   });
 
   it("sorts stronger current signals first with a stable market tie-breaker", () => {

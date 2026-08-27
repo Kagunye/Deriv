@@ -1,8 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { buildMarketSnapshot } from "./marketAnalysis";
-import { MARKETS } from "../shared/marketAnalysis";
+import { contractTypeForDirection, MARKETS } from "../shared/marketAnalysis";
 
 describe("market analysis snapshot", () => {
+  it("maps directions to contract types without turning WAIT into an order", () => {
+    expect(contractTypeForDirection("LONG")).toBe("BUY");
+    expect(contractTypeForDirection("SHORT")).toBe("SELL");
+    expect(contractTypeForDirection("WAIT")).toBe("WAIT");
+  });
   it("returns a transparent demo snapshot for the default market", () => {
     const snapshot = buildMarketSnapshot(MARKETS[0].symbol, "1h");
 
@@ -12,6 +17,8 @@ describe("market analysis snapshot", () => {
     expect(snapshot.chart.length).toBe(52);
     expect(snapshot.signal.confidence).toBeGreaterThanOrEqual(0);
     expect(snapshot.signal.confidence).toBeLessThanOrEqual(100);
+    expect(snapshot.signal.direction).toBe("LONG");
+    expect(snapshot.signal.contractType).toBe("BUY");
     expect(snapshot.news.length).toBeGreaterThan(0);
     expect(snapshot.events.length).toBeGreaterThan(0);
   });
@@ -20,6 +27,7 @@ describe("market analysis snapshot", () => {
     const snapshot = buildMarketSnapshot("GBPJPY", "1h");
 
     expect(snapshot.signal.direction).toBe("SHORT");
+    expect(snapshot.signal.contractType).toBe("SELL");
     expect(snapshot.signal.entry).toContain("on confirmation");
     expect(snapshot.signal.takeProfit).toBe(snapshot.signal.target);
     expect(snapshot.signal.stopLoss).toBe(snapshot.signal.stop);

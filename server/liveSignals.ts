@@ -16,6 +16,7 @@ export function buildLiveSignals(refreshAt = Date.now()): LiveSignalsSnapshot {
       group: market.group,
       currentPrice: (market.price * (1 + Math.sin(refreshCycle * 0.71 + MARKETS.indexOf(market)) * 0.00085)).toFixed(market.precision),
       direction: signal.direction,
+      contractType: signal.contractType,
       entry: signal.entry.split(" ·")[0] ?? signal.entry,
       takeProfit: signal.takeProfit,
       stopLoss: signal.stopLoss,

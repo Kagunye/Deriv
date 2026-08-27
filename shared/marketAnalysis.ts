@@ -119,8 +119,18 @@ export type ChartPoint = {
   volume: number;
 };
 
+export type SignalDirection = "LONG" | "SHORT" | "WAIT";
+export type SignalContractType = "BUY" | "SELL" | "WAIT";
+
+export function contractTypeForDirection(direction: SignalDirection): SignalContractType {
+  if (direction === "LONG") return "BUY";
+  if (direction === "SHORT") return "SELL";
+  return "WAIT";
+}
+
 export type Signal = {
-  direction: "LONG" | "SHORT" | "WAIT";
+  direction: SignalDirection;
+  contractType: SignalContractType;
   label: string;
   confidence: number;
   horizon: string;

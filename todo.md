@@ -91,3 +91,7 @@
 
 - [x] Guard active-market preference local-storage reads and writes against blocked or unavailable storage.
 - [x] Re-verify the persisted-preferences finder at a mobile viewport after the final implementation.
+
+- [x] Add an explicit BUY/SELL contract type to signal contracts, with WAIT remaining non-actionable.
+- [x] Display contract type in the main signal card and live signal board.
+- [x] Add mapping tests and verify TypeScript, Vitest, production build, and responsive UI.

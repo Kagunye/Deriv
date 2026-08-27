@@ -17,6 +17,7 @@ describe("signal history", () => {
     expect(history.accuracy).toBe(71);
     expect(history.records.every((record) => record.symbol === "Volatility 75 Index")).toBe(true);
     expect(history.records[0]?.closedAt).toBe("2026-08-26T00:00:00.000Z");
+    expect(history.records.every((record) => record.contractType === (record.direction === "LONG" ? "BUY" : "SELL"))).toBe(true);
     expect(buildSignalHistory("Volatility 75 Index")).toEqual(history);
   });
 
@@ -32,6 +33,8 @@ describe("signal history", () => {
     const history = buildSignalHistory("XAUUSD");
 
     expect(history.records[0]?.marketName).toBe("Gold / US Dollar");
+    expect(history.records[0]?.contractType).toBe("SELL");
+    expect(history.records[1]?.contractType).toBe("BUY");
     expect(history.records[0]?.entry).not.toBe(history.records[0]?.takeProfit);
   });
 
