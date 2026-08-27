@@ -23,3 +23,9 @@ Live contract-filter persistence verification on 2026-08-27: mobile preview conf
 Live active-filter badge verification on 2026-08-27: desktop preview shows the count badge alongside the All/BUY/SELL segmented control and Saved locally indicator; it remains compact and aligned above the ranked board. Mobile full-page preview preserves the responsive filter layout and the Live Signals board remains readable inside its horizontal table region.
 
 Interactive badge verification on 2026-08-27: in the browser preview, clicking BUY changed the Live Signals board to 6 signals and the badge text `1 active filter`; clicking All restored 9 signals and `0 active filters`. The browser element list exposed All/BUY/SELL controls and the extracted page text confirmed both rendered states.
+
+Clear Filters verification on 2026-08-27: desktop preview shows the reset action beside the active-filter badge above the Live Signals board without disturbing table alignment. Mobile preview keeps the badge, Clear filters action, and Saved locally status wrapped within the responsive filter row while the horizontally scrollable signal table remains intact.
+
+Clear Filters interaction verification on 2026-08-27: after opening the browser preview and selecting BUY, the Live Signals board rendered `6 signals`, `1 active filter`, and an accessible `Clear filters` button beside the badge. The reset action was then ready for direct interaction testing.
+
+Clear Filters reset proof on 2026-08-27: after BUY was selected, clicking the accessible Clear filters button returned the Live Signals board to `9 signals` and `0 active filters`; the All tab was active and the reset control remained visible in its neutral disabled state.

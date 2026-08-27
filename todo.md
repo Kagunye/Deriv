@@ -110,3 +110,7 @@
 
 - [x] Verify the Live Signals badge shows 0 active filters for All and 1 active filter for BUY/SELL through browser interaction proof, rendered helper state coverage, and loaded preview.
 - [x] Add a UI-facing badge-label helper assertion documenting both active-filter states.
+
+- [x] Add an accessible Clear Filters button beside the Live Signals active-filter badge.
+- [x] Reset the Live Signals contract filter to All and synchronize the persisted preference.
+- [x] Verify reset interaction, responsive layout, TypeScript, Vitest, and production build.
