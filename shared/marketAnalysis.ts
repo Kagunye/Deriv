@@ -128,6 +128,25 @@ export function contractTypeForDirection(direction: SignalDirection): SignalCont
   return "WAIT";
 }
 
+export type DynamicSignalLevels = {
+  entry: string;
+  takeProfit: string;
+  stopLoss: string;
+};
+
+export function calculateDynamicSignalLevels(price: number, precision: number, direction: SignalDirection): DynamicSignalLevels | undefined {
+  if (!Number.isFinite(price) || price <= 0 || direction === "WAIT") return undefined;
+  const safePrecision = Math.max(0, Math.min(Math.floor(precision), 8));
+  const unit = Math.max(price * 0.003, safePrecision > 3 ? 0.00042 : 0.14);
+  const target = direction === "SHORT" ? price - unit * 2.1 : price + unit * 2.1;
+  const stop = direction === "SHORT" ? price + unit : price - unit;
+  return {
+    entry: price.toFixed(safePrecision),
+    takeProfit: target.toFixed(safePrecision),
+    stopLoss: stop.toFixed(safePrecision),
+  };
+}
+
 export type Signal = {
   direction: SignalDirection;
   contractType: SignalContractType;

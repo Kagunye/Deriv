@@ -39,6 +39,7 @@ import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import {
   AlertPreferences,
+  calculateDynamicSignalLevels,
   formatPrice,
   MarketDefinition,
   MarketGroup,
@@ -150,7 +151,8 @@ export default function Home() {
         const liveQuote = liveQuotes[row.symbol];
         if (!liveQuote) return row;
         const precision = availableMarkets.find((market) => market.symbol === row.symbol)?.precision ?? 5;
-        return { ...row, currentPrice: liveQuote.price.toFixed(precision), updatedAt: new Date(liveQuote.epoch * 1000).toISOString() };
+        const liveLevels = calculateDynamicSignalLevels(liveQuote.price, precision, row.direction);
+        return { ...row, currentPrice: liveQuote.price.toFixed(precision), entry: liveLevels?.entry ?? row.entry, takeProfit: liveLevels?.takeProfit ?? row.takeProfit, stopLoss: liveLevels?.stopLoss ?? row.stopLoss, updatedAt: new Date(liveQuote.epoch * 1000).toISOString() };
       }),
     };
   }, [availableMarkets, liveFeedStatus, liveQuotes, liveSignalsQuery.data]);
@@ -158,6 +160,7 @@ export default function Home() {
   const snapshot = snapshotQuery.data;
   const currentMarket = snapshot?.market ?? availableMarkets.find((market) => market.symbol === symbol) ?? MARKETS[0];
   const selectedLiveQuote = liveQuotes[symbol];
+  const selectedMarketPrecision = availableMarkets.find((market) => market.symbol === symbol)?.precision ?? currentMarket.precision;
   const isLiveConnected = liveFeedStatus === "connected";
   const aiEventScores = aiSummaryQuery.data?.eventScores;
   const visibleEvents = useMemo(() => snapshot ? scoreAndSortEvents(snapshot.events, aiEventScores, eventScoreFilter, eventSort) : [], [aiEventScores, eventScoreFilter, eventSort, snapshot]);
@@ -285,7 +288,9 @@ export default function Home() {
     );
   }
 
-  const { signal, indicators } = snapshot;
+  const { signal: snapshotSignal, indicators } = snapshot;
+  const selectedLiveLevels = selectedLiveQuote ? calculateDynamicSignalLevels(selectedLiveQuote.price, selectedMarketPrecision, snapshotSignal.direction) : undefined;
+  const signal = selectedLiveLevels ? { ...snapshotSignal, entry: `${selectedLiveLevels.entry} · on confirmation`, target: selectedLiveLevels.takeProfit, stop: selectedLiveLevels.stopLoss, takeProfit: selectedLiveLevels.takeProfit, stopLoss: selectedLiveLevels.stopLoss } : snapshotSignal;
   const isLong = signal.direction === "LONG";
   const isShort = signal.direction === "SHORT";
 
@@ -389,7 +394,7 @@ export default function Home() {
           </div>
           <div className="hero-price">
             <div className="hero-price-label">{selectedLiveQuote ? "Live Deriv price" : "Indicative price"} <span className="price-live-dot" /></div>
-            <div className="hero-price-value">{formatPrice(selectedLiveQuote?.price ?? currentMarket.price, currentMarket.precision)}</div>
+            <div className="hero-price-value">{formatPrice(selectedLiveQuote?.price ?? currentMarket.price, selectedMarketPrecision)}</div>
             <div className={`hero-price-change ${selectedLiveQuote ? "positive" : currentMarket.change >= 0 ? "positive" : "negative"}`}>
               {selectedLiveQuote ? "Live quote · Deriv" : <>{currentMarket.change >= 0 ? <ArrowUpRight className="h-4 w-4" /> : <ArrowDownRight className="h-4 w-4" />}{Math.abs(currentMarket.change).toFixed(2)}% <span>today</span></>}
             </div>
@@ -468,7 +473,7 @@ export default function Home() {
                     </defs>
                     <CartesianGrid stroke="#ece9e2" strokeDasharray="2 5" vertical={false} />
                     <XAxis dataKey="shortTime" axisLine={false} tickLine={false} tick={{ fill: "#96918a", fontSize: 10, fontFamily: "DM Mono" }} interval={8} dy={9} />
-                    <YAxis domain={chartDomain as [number, number]} axisLine={false} tickLine={false} tick={{ fill: "#96918a", fontSize: 10, fontFamily: "DM Mono" }} tickFormatter={(value) => formatCompactPrice(Number(value), currentMarket.precision)} width={54} />
+                    <YAxis domain={chartDomain as [number, number]} axisLine={false} tickLine={false} tick={{ fill: "#96918a", fontSize: 10, fontFamily: "DM Mono" }} tickFormatter={(value) => formatCompactPrice(Number(value), selectedMarketPrecision)} width={54} />
                     <ReferenceLine y={currentMarket.price} stroke="#c7c1b8" strokeDasharray="4 5" />
                     <ChartTooltip content={<ChartTooltipContent precision={currentMarket.precision} />} cursor={{ stroke: "#bab4aa", strokeDasharray: "4 4" }} />
                     <Area type="monotone" dataKey="price" stroke="#7564f4" strokeWidth={2.2} fill="url(#priceFill)" activeDot={{ r: 4, fill: "#7564f4", stroke: "#fff", strokeWidth: 2 }} />

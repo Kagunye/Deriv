@@ -6,6 +6,7 @@ import {
   MarketSnapshot,
   NewsItem,
   Signal,
+  calculateDynamicSignalLevels,
   Timeframe,
   TIMEFRAMES,
 } from "../shared/marketAnalysis";
@@ -73,12 +74,12 @@ function createChart(basePrice: number, precision: number, timeframe: Timeframe)
 
 function createSignal(symbol: string, price: number, precision: number, timeframe: Timeframe): Signal {
   const isShort = symbol.includes("Crash") || symbol === "GBPJPY" || symbol === "BRENT";
-  const unit = Math.max(price * 0.003, precision > 3 ? 0.00042 : 0.14);
-  const entry = round(price, precision);
-  const target = round(isShort ? price - unit * 2.1 : price + unit * 2.1, precision);
-  const stop = round(isShort ? price + unit : price - unit, precision);
   const confidence = isShort ? 74 : symbol.includes("Volatility") ? 82 : 78;
   const direction = confidence >= 70 ? (isShort ? "SHORT" : "LONG") : "WAIT";
+  const levels = calculateDynamicSignalLevels(price, precision, direction);
+  const entry = levels?.entry ?? round(price, precision).toFixed(precision);
+  const target = levels?.takeProfit ?? entry;
+  const stop = levels?.stopLoss ?? entry;
 
   return {
     direction,
@@ -86,11 +87,11 @@ function createSignal(symbol: string, price: number, precision: number, timefram
     label: confidence >= 70 ? (isShort ? "Bearish continuation" : "Trend continuation") : "No clean setup",
     confidence,
     horizon: timeframe === "5m" || timeframe === "15m" ? "Next 2–6 candles" : "Next 1–3 sessions",
-    entry: `${entry.toFixed(precision)} · on confirmation`,
-    target: target.toFixed(precision),
-    stop: stop.toFixed(precision),
-    takeProfit: target.toFixed(precision),
-    stopLoss: stop.toFixed(precision),
+    entry: `${entry} · on confirmation`,
+    target,
+    stop,
+    takeProfit: target,
+    stopLoss: stop,
     strength: confidence,
     advice: isShort
       ? "Wait for a retest and rejection before entry; keep risk defined at the stop and avoid chasing momentum."

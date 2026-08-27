@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildMarketSnapshot } from "./marketAnalysis";
-import { contractTypeForDirection, MARKETS } from "../shared/marketAnalysis";
+import { calculateDynamicSignalLevels, contractTypeForDirection, MARKETS } from "../shared/marketAnalysis";
 
 describe("market analysis snapshot", () => {
   it("maps directions to contract types without turning WAIT into an order", () => {
@@ -8,6 +8,13 @@ describe("market analysis snapshot", () => {
     expect(contractTypeForDirection("SHORT")).toBe("SELL");
     expect(contractTypeForDirection("WAIT")).toBe("WAIT");
   });
+  it("calculates direction-aware live TP and SL levels with market precision", () => {
+    expect(calculateDynamicSignalLevels(100, 2, "LONG")).toEqual({ entry: "100.00", takeProfit: "100.63", stopLoss: "99.70" });
+    expect(calculateDynamicSignalLevels(100, 2, "SHORT")).toEqual({ entry: "100.00", takeProfit: "99.37", stopLoss: "100.30" });
+    expect(calculateDynamicSignalLevels(100, 2, "WAIT")).toBeUndefined();
+    expect(calculateDynamicSignalLevels(Number.NaN, 2, "LONG")).toBeUndefined();
+  });
+
   it("returns a transparent demo snapshot for the default market", () => {
     const snapshot = buildMarketSnapshot(MARKETS[0].symbol, "1h");
 

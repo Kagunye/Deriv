@@ -118,3 +118,7 @@
 - [x] Verify Deriv’s official public tick and active-symbol response fields against the current live quote adapter.
 - [x] Align the selected-market price and timestamp with the matching live Deriv quote, with safe demo fallback when unavailable.
 - [x] Add live-price mapping tests and verify the dashboard, TypeScript, Vitest, and production build.
+
+- [x] Define direction-aware dynamic TP/SL calculations from a live Deriv quote with precision-safe fallback behavior.
+- [x] Apply dynamic TP/SL levels to the selected signal and Live Signals rows without changing demo snapshot levels when no live quote exists.
+- [x] Add deterministic TP/SL calculation tests and verify the dashboard, TypeScript, Vitest, responsive UI, and production build.
