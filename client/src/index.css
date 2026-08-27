@@ -192,3 +192,13 @@ button:disabled { cursor: wait; opacity: .6; }
 .ai-loading { display: grid; gap: 6px; margin-top: 12px; }.ai-loading-bar { width: 96%; height: 7px; display: block; border-radius: 5px; background: #e4e0fa; animation: pulse-bar 1.15s ease-in-out infinite; }.ai-loading-bar.short { width: 68%; animation-delay: 100ms; }.ai-loading-copy { color: #8f899a; font: 9px "DM Mono", monospace; }.ai-error { display: flex; align-items: center; gap: 6px; margin-top: 11px; color: #a8765f; font-size: 9px; }.ai-error svg { color: #cf8a66; }.ai-error button { margin-left: auto; border: 0; color: #6558dc; background: transparent; font-size: 9px; font-weight: 600; }.ai-summary-footer { display: flex; align-items: center; justify-content: space-between; margin-top: 11px; padding-top: 9px; border-top: 1px solid rgba(142,135,165,.16); color: #9992a1; font: 8px "DM Mono", monospace; }.ai-summary-footer span { display: flex; align-items: center; gap: 5px; }.ai-summary-footer button { display: flex; align-items: center; gap: 4px; padding: 0; border: 0; color: #6d61d5; background: transparent; font: 8px "DM Mono", monospace; }.ai-disclosure { display: flex; align-items: center; gap: 5px; margin-top: 10px; color: #aaa4b2; font: 8px "DM Mono", monospace; line-height: 1.35; }.ai-disclosure svg { color: #8f84e4; flex: 0 0 auto; }
 @keyframes pulse-bar { 0%, 100% { opacity: .45; } 50% { opacity: 1; } }
 @media (max-width: 680px) { .ai-summary-columns { grid-template-columns: 1fr; gap: 9px; } .ai-summary-card { padding: 12px; } }
+
+.events-heading { justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.events-heading-title { display: flex; align-items: center; gap: 6px; }
+.events-heading-title small { padding: 3px 5px; border-radius: 4px; color: #827ca0; background: #f0eeff; font: 8px "DM Mono", monospace; text-transform: none; letter-spacing: 0; }
+.event-filters { display: flex; align-items: center; gap: 4px; }
+.event-filters select { max-width: 90px; appearance: none; padding: 4px 6px; border: 1px solid #e6e2da; border-radius: 5px; outline: 0; color: #8d8880; background: #fffefa; font: 8px "DM Mono", monospace; cursor: pointer; }
+.event-filters select:focus { border-color: #c6bfff; box-shadow: 0 0 0 2px rgba(117,100,244,.08); }
+.event-empty { display: flex; align-items: center; gap: 7px; padding: 15px 2px 7px; color: #9c958c; font-size: 10px; }
+.event-empty svg { color: #9286df; }
+@media (max-width: 385px) { .events-heading { align-items: flex-start; }.event-filters { width: 100%; }.event-filters select { max-width: none; flex: 1; } }

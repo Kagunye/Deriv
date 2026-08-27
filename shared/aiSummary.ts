@@ -1,5 +1,10 @@
 export type MarketImpact = "bullish" | "bearish" | "mixed" | "limited";
 
+export type AiEventScore = {
+  event: string;
+  score: number;
+};
+
 export type AiMarketSummary = {
   headline: string;
   impact: MarketImpact;
@@ -8,6 +13,7 @@ export type AiMarketSummary = {
   catalysts: string[];
   watchouts: string[];
   horizon: string;
+  eventScores: AiEventScore[];
 };
 
 const impactValues: MarketImpact[] = ["bullish", "bearish", "mixed", "limited"];
@@ -21,7 +27,8 @@ export function parseAiMarketSummary(value: string): AiMarketSummary {
     typeof parsed.summary !== "string" ||
     !Array.isArray(parsed.catalysts) ||
     !Array.isArray(parsed.watchouts) ||
-    typeof parsed.horizon !== "string"
+    typeof parsed.horizon !== "string" ||
+    !Array.isArray(parsed.eventScores)
   ) {
     throw new Error("AI summary response did not match the expected shape");
   }
@@ -34,7 +41,15 @@ export function parseAiMarketSummary(value: string): AiMarketSummary {
     catalysts: parsed.catalysts.filter((item): item is string => typeof item === "string").slice(0, 3),
     watchouts: parsed.watchouts.filter((item): item is string => typeof item === "string").slice(0, 3),
     horizon: parsed.horizon.trim(),
+    eventScores: parsed.eventScores
+      .filter((item): item is AiEventScore => typeof item === "object" && item !== null && typeof item.event === "string" && typeof item.score === "number")
+      .slice(0, 8)
+      .map((item) => ({ event: item.event.trim(), score: Math.max(0, Math.min(100, Math.round(item.score))) })),
   };
+}
+
+export function fallbackEventScore(impact: "high" | "medium" | "low") {
+  return impact === "high" ? 82 : impact === "medium" ? 56 : 24;
 }
 
 export function summaryFallback(symbol: string, impact: MarketImpact = "limited"): AiMarketSummary {
@@ -46,5 +61,6 @@ export function summaryFallback(symbol: string, impact: MarketImpact = "limited"
     catalysts: ["Recent events are illustrative", "No live feed is connected"],
     watchouts: ["Demo data may not reflect current conditions", "High-impact releases can change quickly"],
     horizon: "Next session",
+    eventScores: [],
   };
 }

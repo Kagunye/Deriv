@@ -46,6 +46,7 @@ import {
   updateAlertPreferences,
 } from "../../../shared/alertPreferences";
 import type { AiMarketSummary } from "../../../shared/aiSummary";
+import { scoreAndSortEvents } from "../../../shared/eventScoring";
 import {
   Area,
   AreaChart,
@@ -102,6 +103,8 @@ export default function Home() {
   const [activeNav, setActiveNav] = useState("Overview");
   const [alertOpen, setAlertOpen] = useState(false);
   const [alert, setAlert] = useState<AlertPreferences>(initialAlert);
+  const [eventScoreFilter, setEventScoreFilter] = useState<"all" | "50" | "75">("all");
+  const [eventSort, setEventSort] = useState<"high" | "low">("high");
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [lastRefreshed, setLastRefreshed] = useState("just now");
 
@@ -110,6 +113,8 @@ export default function Home() {
   const aiSummaryQuery = trpc.market.aiSummary.useQuery(queryInput, { enabled: false, retry: 1 });
   const snapshot = snapshotQuery.data;
   const currentMarket = snapshot?.market ?? MARKETS.find((market) => market.symbol === symbol) ?? MARKETS[0];
+  const aiEventScores = aiSummaryQuery.data?.eventScores;
+  const visibleEvents = useMemo(() => snapshot ? scoreAndSortEvents(snapshot.events, aiEventScores, eventScoreFilter, eventSort) : [], [aiEventScores, eventScoreFilter, eventSort, snapshot]);
 
   useEffect(() => {
     const saved = parseAlertPreferences(window.localStorage.getItem(ALERT_STORAGE_KEY));
@@ -352,8 +357,8 @@ export default function Home() {
               <div className="panel-header compact-header"><div><div className="panel-kicker"><Zap className="h-3.5 w-3.5" /> Market context</div><h2>News & events</h2></div><button className="more-button" onClick={() => toast("News feed", { description: "Demo context only. Live feeds will be connected separately." })}><ExternalLink className="h-4 w-4" /></button></div>
               <AiSummaryCard summary={aiSummaryQuery.data} isFetching={aiSummaryQuery.isFetching} error={aiSummaryQuery.error} onGenerate={() => aiSummaryQuery.refetch()} marketName={currentMarket.name} />
               <div className="news-list">{snapshot.news.map((item) => <article className="news-item" key={item.title}><div className={`news-tone ${getToneClass(item.tone)}`} /><div><div className="news-meta"><span>{item.source}</span><span>{item.time}</span></div><h3>{item.title}</h3><p>{item.summary}</p></div></article>)}</div>
-              <div className="events-heading"><Clock3 className="h-3.5 w-3.5" /> Coming up</div>
-              <div className="event-list">{snapshot.events.map((event) => <div className="event-row" key={`${event.time}-${event.event}`}><div className="event-time">{event.time}</div><div className="event-copy"><strong>{event.event}</strong><span>{event.region} · {event.note}</span></div><span className={`impact-tag impact-${event.impact}`}>{event.impact}</span></div>)}</div>
+              <div className="events-heading"><span className="events-heading-title"><Clock3 className="h-3.5 w-3.5" /> Coming up <small>{aiEventScores?.length ? "AI ranked" : "provisional score"}</small></span><div className="event-filters"><select aria-label="Filter events by AI impact score" value={eventScoreFilter} onChange={(event) => setEventScoreFilter(event.target.value as "all" | "50" | "75")}><option value="all">All scores</option><option value="50">50+ impact</option><option value="75">75+ impact</option></select><select aria-label="Sort events by AI impact score" value={eventSort} onChange={(event) => setEventSort(event.target.value as "high" | "low")}><option value="high">Highest first</option><option value="low">Lowest first</option></select></div></div>
+              <div className="event-list">{visibleEvents.length ? visibleEvents.map((event) => <div className="event-row" key={`${event.time}-${event.event}`}><div className="event-time">{event.time}</div><div className="event-copy"><strong>{event.event}</strong><span>{event.region} · {event.note}</span></div><span className={`impact-tag impact-${event.impact}`}>{event.scoreSource ? "AI" : "EST."} {event.aiScore}</span></div>) : <div className="event-empty"><SlidersHorizontal className="h-3.5 w-3.5" /> No events meet this impact threshold.</div>}</div>
             </div>
 
             <div className={`panel alert-panel ${alert.enabled ? "alert-enabled" : ""}`}>

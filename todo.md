@@ -21,3 +21,7 @@
 - [x] Add an AI-powered news summary procedure that explains likely impact on the selected asset.
 - [x] Add the AI summary card to the market-news panel with loading, error, refresh, and demo-mode states.
 - [x] Add tests for selected-asset context and AI summary response handling.
+
+- [x] Add per-event AI impact scores to the market summary contract and response validation.
+- [x] Add News & events controls to filter by minimum score and sort highest-to-lowest or lowest-to-highest.
+- [x] Add fallback scores, empty states, and tests for event filtering behavior.

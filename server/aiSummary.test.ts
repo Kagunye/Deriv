@@ -11,12 +11,14 @@ describe("AI market summary", () => {
       catalysts: ["Rates repricing", "Supportive flow"],
       watchouts: ["High-impact release"],
       horizon: "Next session",
+      eventScores: [{ event: "US Consumer Confidence", score: 101 }],
     }));
 
     expect(summary.impact).toBe("bullish");
     expect(summary.impactScore).toBe(100);
     expect(summary.catalysts).toHaveLength(2);
     expect(summary.watchouts).toEqual(["High-impact release"]);
+    expect(summary.eventScores).toEqual([{ event: "US Consumer Confidence", score: 100 }]);
   });
 
   it("rejects responses that are missing required context fields", () => {

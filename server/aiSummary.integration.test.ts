@@ -29,6 +29,7 @@ const validResponse = {
           catalysts: ["US confidence data"],
           watchouts: ["Fast repricing around the release"],
           horizon: "Next session",
+          eventScores: [{ event: "US Consumer Confidence", score: 78 }, { event: "Fed speaker", score: 54 }],
         }),
       },
     },
