@@ -33,3 +33,12 @@ export function sortLiveSignals(rows: LiveSignalRow[]) {
 export function filterLiveSignals(rows: LiveSignalRow[], contractFilter: LiveContractFilter) {
   return sortLiveSignals(contractFilter === "ALL" ? rows : rows.filter((row) => row.contractType === contractFilter));
 }
+
+export function countActiveLiveSignalFilters(contractFilter: LiveContractFilter) {
+  return contractFilter === "ALL" ? 0 : 1;
+}
+
+export function getLiveSignalFilterBadgeText(contractFilter: LiveContractFilter) {
+  const count = countActiveLiveSignalFilters(contractFilter);
+  return `${count} active ${count === 1 ? "filter" : "filters"}`;
+}

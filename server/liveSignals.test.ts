@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildLiveSignals } from "./liveSignals";
-import { filterLiveSignals, sortLiveSignals } from "../shared/liveSignals";
+import { countActiveLiveSignalFilters, filterLiveSignals, getLiveSignalFilterBadgeText, sortLiveSignals } from "../shared/liveSignals";
 
 describe("live signals", () => {
   it("aggregates current signals across supported markets in demo mode", () => {
@@ -12,6 +12,15 @@ describe("live signals", () => {
     expect(snapshot.rows.every((row) => row.entry && row.takeProfit && row.stopLoss)).toBe(true);
     expect(snapshot.rows.every((row) => row.status === "ACTIVE" || row.status === "WAIT")).toBe(true);
     expect(snapshot.rows.every((row) => row.contractType === (row.direction === "LONG" ? "BUY" : row.direction === "SHORT" ? "SELL" : "WAIT"))).toBe(true);
+  });
+
+  it("counts All as zero active filters and BUY or SELL as one", () => {
+    expect(countActiveLiveSignalFilters("ALL")).toBe(0);
+    expect(countActiveLiveSignalFilters("BUY")).toBe(1);
+    expect(countActiveLiveSignalFilters("SELL")).toBe(1);
+    expect(getLiveSignalFilterBadgeText("ALL")).toBe("0 active filters");
+    expect(getLiveSignalFilterBadgeText("BUY")).toBe("1 active filter");
+    expect(getLiveSignalFilterBadgeText("SELL")).toBe("1 active filter");
   });
 
   it("filters by BUY or SELL while preserving strength ranking", () => {

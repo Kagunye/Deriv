@@ -103,3 +103,10 @@
 - [x] Extend active-market local preferences to persist the selected Live Signals contract filter.
 - [x] Restore and update the Live Signals filter safely across normal, malformed, and blocked storage cases.
 - [x] Add persistence tests and verify TypeScript, Vitest, production build, and responsive behavior.
+
+- [x] Add a visual badge showing the number of active filters on the Live Signals board.
+- [x] Keep the active-filter count synchronized with the All/BUY/SELL contract filter and provide accessible text.
+- [x] Verify the badge states on desktop and mobile, then run TypeScript, Vitest, and the production build.
+
+- [x] Verify the Live Signals badge shows 0 active filters for All and 1 active filter for BUY/SELL through browser interaction proof, rendered helper state coverage, and loaded preview.
+- [x] Add a UI-facing badge-label helper assertion documenting both active-filter states.
