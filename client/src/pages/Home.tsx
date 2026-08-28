@@ -445,14 +445,14 @@ export default function Home() {
               </select>
             </label>
           </div>
-          {filteredMarkets.length ? <div className="market-finder-grid" role="list" aria-label="Filtered active symbols">
+          {filteredMarkets.length ? <><div className="market-finder-grid" role="list" aria-label="Filtered active symbols">
             {filteredMarkets.map((market) => <button type="button" className={`market-finder-card ${market.symbol === symbol ? "selected" : ""}`} key={market.symbol} onClick={() => handleMarketChange(market.symbol)} aria-pressed={market.symbol === symbol}>
               <span className={`market-finder-dot ${market.accent}`} />
               <span className="market-finder-copy"><strong>{market.name}</strong><small>{market.quote} · {market.group}</small></span>
               <span className="market-finder-price"><strong>{formatPrice(resolveDiscoveredMarketPrice(market, liveQuotes), market.precision)}</strong><small className={resolveMatchingDiscoveredQuote(market, liveQuotes) ? "long-text" : market.change >= 0 ? "long-text" : "short-text"}>{resolveMatchingDiscoveredQuote(market, liveQuotes) ? "Live Deriv" : `${market.change >= 0 ? "+" : ""}${market.change.toFixed(2)}%`}</small></span>
               <ArrowUpRight className="market-finder-arrow h-3.5 w-3.5" />
             </button>)}
-          </div> : <div className="market-finder-empty"><Search className="h-4 w-4" /><div><strong>No markets match that search.</strong><span>Try a quote such as EURUSD or clear one of the filters.</span></div><button type="button" onClick={() => { setMarketQuery(""); setMarketGroupFilter("all"); setMarketSort("default"); }}>Reset filters</button></div>}
+                      </div><div className="market-swipe-hint" aria-hidden="true">Swipe cards to explore more <ArrowUpRight className="h-3 w-3" /></div></> : <div className="market-finder-empty"><Search className="h-4 w-4" /><div><strong>No markets match that search.</strong><span>Try a quote such as EURUSD or clear one of the filters.</span></div><button type="button" onClick={() => { setMarketQuery(""); setMarketGroupFilter("all"); setMarketSort("default"); }}>Reset filters</button></div>}
         </section>
 
         <section className="metric-grid">

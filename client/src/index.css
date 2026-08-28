@@ -389,3 +389,44 @@ button:disabled { cursor: wait; opacity: .6; }
   .demo-pill::after { color: #6d716c; font: 9px/1 "DM Mono", monospace; }
   .live-connected-pill::after { color: #628b3f; }
 }
+
+
+/* Mobile market rail: preserve the desktop grid, reduce vertical scanning on touch screens. */
+.market-swipe-hint { display: none; }
+@media (max-width: 680px) {
+  .market-finder-grid {
+    display: flex;
+    grid-template-columns: none;
+    gap: 8px;
+    margin-right: -12px;
+    padding: 1px 12px 6px 1px;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: thin;
+    scrollbar-color: #c9c2f2 transparent;
+    -webkit-overflow-scrolling: touch;
+  }
+  .market-finder-grid::-webkit-scrollbar { height: 4px; }
+  .market-finder-grid::-webkit-scrollbar-track { background: transparent; }
+  .market-finder-grid::-webkit-scrollbar-thumb { border-radius: 999px; background: #c9c2f2; }
+  .market-finder-card {
+    flex: 0 0 min(82vw, 308px);
+    min-height: 58px;
+    scroll-snap-align: start;
+  }
+  .market-swipe-hint {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 4px;
+    margin-top: 2px;
+    color: #a39cae;
+    font: 8px "DM Mono", monospace;
+    letter-spacing: .03em;
+  }
+  .market-swipe-hint svg { color: #8779d8; transform: rotate(45deg); }
+}
+@media (max-width: 385px) {
+  .market-finder-card { flex-basis: 84vw; }
+}

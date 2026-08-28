@@ -143,3 +143,7 @@
 - [x] Focus the dashboard page for mobile screens with a compact top bar, prioritized selected-market hero, and tighter vertical rhythm.
 - [x] Improve mobile touch targets, control wrapping, card hierarchy, and signal readability without changing market-data behavior.
 - [x] Verify 375px and wider responsive layouts, run tests and production build, and save the mobile-focused checkpoint.
+
+- [x] Make Active Symbols market cards horizontally swipeable on mobile while retaining the desktop grid.
+- [x] Preserve card selection, filtering, sorting, live-price labels, keyboard focus, and touch-friendly affordances in the mobile rail.
+- [x] Verify 375px and wider responsive layouts, run tests and production build, and save the swipeable-market checkpoint.
