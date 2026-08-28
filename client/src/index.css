@@ -446,3 +446,8 @@ button:disabled { cursor: wait; opacity: .6; }
   .charts-link { font-size: 0; }
   .charts-link svg { width: 16px; height: 16px; }
 }
+
+.charts-timeframe { color: #938bd0; font-size: 8px; }
+@media (max-width: 385px) {
+  .charts-timeframe { display: none; }
+}

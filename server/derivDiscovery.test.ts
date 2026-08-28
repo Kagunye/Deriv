@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { filterAndSortDiscoveredMarkets, fallbackDiscoveredMarkets, getDerivChartsUrl, normalizeActiveSymbols, resolveDiscoveredMarketPrice } from "../shared/derivDiscovery";
+import { filterAndSortDiscoveredMarkets, fallbackDiscoveredMarkets, getDerivChartsInterval, getDerivChartsUrl, normalizeActiveSymbols, resolveDiscoveredMarketPrice } from "../shared/derivDiscovery";
 import { parseDerivActiveSymbolsMessage } from "../client/src/lib/derivStream";
 import { MARKETS } from "../shared/marketAnalysis";
 
@@ -53,8 +53,13 @@ describe("Deriv active-symbol discovery", () => {
     const discovered = normalizeActiveSymbols([{ symbol: "1HZ75V", underlying_symbol: "R_75", underlying_symbol_name: "Volatility 75 (1s) Index", pip_size: 0.01 }], MARKETS).markets[0];
     expect(discovered).toBeDefined();
     if (!discovered) return;
-    expect(getDerivChartsUrl(discovered)).toBe("https://charts.deriv.com/deriv?symbol=1HZ75V");
-    expect(getDerivChartsUrl(fallbackDiscoveredMarkets(MARKETS).markets[0]!)).toBe("https://charts.deriv.com/deriv?symbol=R_75");
+    expect(getDerivChartsInterval("5m")).toBe("5");
+    expect(getDerivChartsInterval("15m")).toBe("15");
+    expect(getDerivChartsInterval("1h")).toBe("60");
+    expect(getDerivChartsInterval("4h")).toBe("240");
+    expect(getDerivChartsInterval("1D")).toBe("D");
+    expect(getDerivChartsUrl(discovered, "4h")).toBe("https://charts.deriv.com/deriv?symbol=1HZ75V&interval=240");
+    expect(getDerivChartsUrl(fallbackDiscoveredMarkets(MARKETS).markets[0]!, "5m")).toBe("https://charts.deriv.com/deriv?symbol=R_75&interval=5");
   });
 
   it("filters by market metadata and sorts results deterministically", () => {

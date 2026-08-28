@@ -1,4 +1,4 @@
-import { DERIV_STREAM_SYMBOLS, MARKETS, MarketDefinition, MarketGroup } from "./marketAnalysis";
+import { DERIV_STREAM_SYMBOLS, MARKETS, MarketDefinition, MarketGroup, Timeframe } from "./marketAnalysis";
 
 export type DerivActiveSymbol = {
   symbol?: string;
@@ -63,9 +63,22 @@ export function resolveDiscoveredMarketPrice(market: DiscoveredMarket, liveQuote
   return resolveMatchingDiscoveredQuote(market, liveQuotes)?.price ?? market.price;
 }
 
-export function getDerivChartsUrl(market: DiscoveredMarket | MarketDefinition) {
+const DERIV_CHART_INTERVALS: Record<Timeframe, string> = {
+  "5m": "5",
+  "15m": "15",
+  "1h": "60",
+  "4h": "240",
+  "1D": "D",
+};
+
+export function getDerivChartsInterval(timeframe: Timeframe) {
+  return DERIV_CHART_INTERVALS[timeframe];
+}
+
+export function getDerivChartsUrl(market: DiscoveredMarket | MarketDefinition, timeframe: Timeframe = "1h") {
   const derivSymbol = "derivSymbol" in market ? market.derivSymbol : market.symbol;
-  return `https://charts.deriv.com/deriv?symbol=${encodeURIComponent(derivSymbol)}`;
+  const params = new URLSearchParams({ symbol: derivSymbol, interval: getDerivChartsInterval(timeframe) });
+  return `https://charts.deriv.com/deriv?${params.toString()}`;
 }
 
 export function filterAndSortDiscoveredMarkets(markets: DiscoveredMarket[], group: ActiveMarketGroupFilter, query: string, sort: ActiveMarketSort): DiscoveredMarket[] {

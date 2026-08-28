@@ -151,3 +151,7 @@
 - [x] Keep official Deriv public WebSocket data as the market-data source and document the chart-page boundary.
 - [x] Add an Open in Deriv Charts action for the selected market using the exact canonical Deriv symbol.
 - [x] Verify chart-link symbol safety, mobile/desktop presentation, tests, and production build before checkpointing.
+
+- [x] Verify the Deriv Charts URL carries the selected Derivscope timeframe request and document that the current chart client may ignore the interval parameter.
+- [x] Carry the selected Derivscope timeframe in the canonical Deriv Charts link and surface the requested context in the UI, with the client limitation disclosed.
+- [x] Add timeframe URL mapping tests and verify responsive presentation, full test suite, TypeScript, production build, and checkpoint.

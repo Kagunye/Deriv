@@ -167,7 +167,7 @@ export default function Home() {
   const currentMarket = discoveredCurrentMarket ?? snapshot?.market ?? MARKETS[0];
   const selectedLiveQuote = discoveredCurrentMarket ? resolveMatchingDiscoveredQuote(discoveredCurrentMarket, liveQuotes) : liveQuotes[symbol];
   const selectedMarketPrecision = currentMarket.precision;
-  const derivChartsUrl = getDerivChartsUrl(discoveredCurrentMarket ?? currentMarket);
+  const derivChartsUrl = getDerivChartsUrl(discoveredCurrentMarket ?? currentMarket, timeframe);
   const isLiveConnected = liveFeedStatus === "connected";
   const aiEventScores = aiSummaryQuery.data?.eventScores;
   const visibleEvents = useMemo(() => snapshot ? scoreAndSortEvents(snapshot.events, aiEventScores, eventScoreFilter, eventSort) : [], [aiEventScores, eventScoreFilter, eventSort, snapshot]);
@@ -409,7 +409,7 @@ export default function Home() {
           </div>
           <div className="hero-meta">
             <div className="hero-meta-item"><span>{isLiveConnected ? "Last live tick" : "Last refresh"}</span><strong>{selectedLiveQuote?.epoch ? new Date(selectedLiveQuote.epoch * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" }) : lastRefreshed}</strong></div>
-            <div className="hero-actions"><a className="charts-link" href={derivChartsUrl} target="_blank" rel="noreferrer" aria-label={`Open ${currentMarket.name} in Deriv Charts`}><LineChart className="h-3.5 w-3.5" /> Charts</a><button className="refresh-button" onClick={handleRefresh} disabled={snapshotQuery.isFetching}><RefreshCw className={`h-4 w-4 ${snapshotQuery.isFetching ? "spin" : ""}`} /> Refresh</button></div>
+            <div className="hero-actions"><a className="charts-link" href={derivChartsUrl} target="_blank" rel="noreferrer" aria-label={`Open ${currentMarket.name} in Deriv Charts with requested ${timeframe} interval`} title={`Open ${currentMarket.name} in Deriv Charts · requested ${timeframe}; Deriv Charts may use its saved/default interval`}><LineChart className="h-3.5 w-3.5" /> Charts <span className="charts-timeframe">{timeframe}</span></a><button className="refresh-button" onClick={handleRefresh} disabled={snapshotQuery.isFetching}><RefreshCw className={`h-4 w-4 ${snapshotQuery.isFetching ? "spin" : ""}`} /> Refresh</button></div>
           </div>
         </section>
 
