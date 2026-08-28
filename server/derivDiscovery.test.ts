@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { filterAndSortDiscoveredMarkets, fallbackDiscoveredMarkets, normalizeActiveSymbols, resolveDiscoveredMarketPrice } from "../shared/derivDiscovery";
+import { filterAndSortDiscoveredMarkets, fallbackDiscoveredMarkets, getDerivChartsUrl, normalizeActiveSymbols, resolveDiscoveredMarketPrice } from "../shared/derivDiscovery";
 import { parseDerivActiveSymbolsMessage } from "../client/src/lib/derivStream";
 import { MARKETS } from "../shared/marketAnalysis";
 
@@ -47,6 +47,14 @@ describe("Deriv active-symbol discovery", () => {
     expect(resolveDiscoveredMarketPrice(market, { [market.symbol]: { price: 4822.12 } })).toBe(4822.12);
     expect(resolveDiscoveredMarketPrice(market, { [market.symbol]: { price: Number.NaN } })).toBe(market.price);
     expect(resolveDiscoveredMarketPrice(market)).toBe(market.price);
+  });
+
+  it("builds Deriv Charts links from the canonical symbol", () => {
+    const discovered = normalizeActiveSymbols([{ symbol: "1HZ75V", underlying_symbol: "R_75", underlying_symbol_name: "Volatility 75 (1s) Index", pip_size: 0.01 }], MARKETS).markets[0];
+    expect(discovered).toBeDefined();
+    if (!discovered) return;
+    expect(getDerivChartsUrl(discovered)).toBe("https://charts.deriv.com/deriv?symbol=1HZ75V");
+    expect(getDerivChartsUrl(fallbackDiscoveredMarkets(MARKETS).markets[0]!)).toBe("https://charts.deriv.com/deriv?symbol=R_75");
   });
 
   it("filters by market metadata and sorts results deterministically", () => {

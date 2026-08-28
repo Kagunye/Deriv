@@ -147,3 +147,7 @@
 - [x] Make Active Symbols market cards horizontally swipeable on mobile while retaining the desktop grid.
 - [x] Preserve card selection, filtering, sorting, live-price labels, keyboard focus, and touch-friendly affordances in the mobile rail.
 - [x] Verify 375px and wider responsive layouts, run tests and production build, and save the swipeable-market checkpoint.
+
+- [x] Keep official Deriv public WebSocket data as the market-data source and document the chart-page boundary.
+- [x] Add an Open in Deriv Charts action for the selected market using the exact canonical Deriv symbol.
+- [x] Verify chart-link symbol safety, mobile/desktop presentation, tests, and production build before checkpointing.

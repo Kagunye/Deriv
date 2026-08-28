@@ -63,6 +63,11 @@ export function resolveDiscoveredMarketPrice(market: DiscoveredMarket, liveQuote
   return resolveMatchingDiscoveredQuote(market, liveQuotes)?.price ?? market.price;
 }
 
+export function getDerivChartsUrl(market: DiscoveredMarket | MarketDefinition) {
+  const derivSymbol = "derivSymbol" in market ? market.derivSymbol : market.symbol;
+  return `https://charts.deriv.com/deriv?symbol=${encodeURIComponent(derivSymbol)}`;
+}
+
 export function filterAndSortDiscoveredMarkets(markets: DiscoveredMarket[], group: ActiveMarketGroupFilter, query: string, sort: ActiveMarketSort): DiscoveredMarket[] {
   const normalizedQuery = normalize(query.trim());
   const filtered = markets.filter((market) => {

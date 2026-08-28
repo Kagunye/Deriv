@@ -430,3 +430,19 @@ button:disabled { cursor: wait; opacity: .6; }
 @media (max-width: 385px) {
   .market-finder-card { flex-basis: 84vw; }
 }
+
+
+.hero-actions { display: flex; align-items: center; gap: 7px; }
+.charts-link { display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-height: 34px; padding: 7px 9px; border: 1px solid #e4dfd7; border-radius: 7px; color: #665bc0; background: #fbfaff; font: 9px "DM Mono", monospace; text-decoration: none; transition: border-color 160ms ease, background 160ms ease, color 160ms ease, transform 160ms ease; }
+.charts-link:hover { border-color: #c9c0f0; color: #5145b6; background: #f4f1ff; transform: translateY(-1px); }
+.charts-link:focus-visible { outline: 2px solid #8e80e0; outline-offset: 2px; }
+@media (max-width: 680px) {
+  .hero-actions { gap: 6px; }
+  .charts-link, .refresh-button { min-height: 40px; border-radius: 10px; }
+  .charts-link { padding: 9px 10px; font-size: 9px; }
+}
+@media (max-width: 385px) {
+  .charts-link { padding-left: 9px; padding-right: 9px; }
+  .charts-link { font-size: 0; }
+  .charts-link svg { width: 16px; height: 16px; }
+}
