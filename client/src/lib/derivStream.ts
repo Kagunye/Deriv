@@ -52,10 +52,12 @@ export function discoverDerivActiveSymbols(onSymbols: (symbols: DerivActiveSymbo
   socket = new WebSocket(DERIV_TICK_ENDPOINT);
   socket.onopen = () => {
     onStatus("connected");
-    socket?.send(JSON.stringify({ active_symbols: "brief", req_id: 1 }));
+    socket?.send(JSON.stringify({ active_symbols: "full", req_id: 1 }));
   };
-  socket.onmessage = (event) => {
-    const symbols = parseDerivActiveSymbolsMessage(event.data);
+  socket.onmessage = async (event) => {
+    const raw = typeof event.data === "string" ? event.data : typeof Blob !== "undefined" && event.data instanceof Blob ? await event.data.text() : undefined;
+    if (!raw) return;
+    const symbols = parseDerivActiveSymbolsMessage(raw);
     if (!symbols) return;
     finished = true;
     onSymbols(symbols);
@@ -95,6 +97,11 @@ export function parseDerivCandleMessage(raw: string, subscriptions: Array<{ inte
   } catch {
     return undefined;
   }
+}
+
+export function selectCandleSubscriptions(subscriptions: Array<{ internalSymbol: string; derivSymbol: string }>, selectedInternalSymbol?: string) {
+  const selected = subscriptions.find((subscription) => subscription.internalSymbol === selectedInternalSymbol);
+  return selected ? [selected] : subscriptions.slice(0, 1);
 }
 
 export function connectDerivCandleStream(subscriptions: Array<{ internalSymbol: string; derivSymbol: string }>, onCandles: (result: { symbol: string; candles: DerivCandle[] }) => void, onStatus: (status: DerivStreamStatus) => void): DerivStreamController {

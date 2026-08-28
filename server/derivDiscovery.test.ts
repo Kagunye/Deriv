@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { filterAndSortDiscoveredMarkets, fallbackDiscoveredMarkets, getDerivChartsInterval, getDerivChartsUrl, normalizeActiveSymbols, resolveDiscoveredMarketPrice } from "../shared/derivDiscovery";
+import { filterAndSortDiscoveredMarkets, fallbackDiscoveredMarkets, getDerivChartsInterval, getDerivChartsUrl, normalizeActiveSymbols, normalizeAllActiveSymbols, resolveDiscoveredMarketPrice } from "../shared/derivDiscovery";
 import { parseDerivActiveSymbolsMessage } from "../client/src/lib/derivStream";
 import { MARKETS } from "../shared/marketAnalysis";
 
@@ -23,6 +23,20 @@ describe("Deriv active-symbol discovery", () => {
     expect(normalized.markets[0]?.derivSymbol).toBe("1HZ75V");
     expect(normalized.markets[0]?.quote).toBe("1HZ75V");
     expect(normalized.markets.find((market) => market.symbol === "EURUSD")?.precision).toBe(5);
+  });
+
+  it("normalizes the full official active-symbol universe and keeps dynamic categories", () => {
+    const normalized = normalizeAllActiveSymbols([
+      { underlying_symbol: "frxEURUSD", underlying_symbol_name: "EUR/USD", underlying_symbol_type: "forex", market: "forex", pip_size: 0.00001 },
+      { underlying_symbol: "cryBTCUSD", underlying_symbol_name: "Bitcoin / US Dollar", underlying_symbol_type: "cryptocurrency", market: "cryptocurrency", pip_size: 0.01 },
+      { underlying_symbol: "OTC_FAKE", underlying_symbol_name: "Unsupported Example", underlying_symbol_type: "other", market: "other", pip_size: 0.1 },
+      { underlying_symbol: "cryBTCUSD", underlying_symbol_name: "Duplicate Bitcoin", underlying_symbol_type: "cryptocurrency", market: "cryptocurrency", pip_size: 0.01 },
+    ], MARKETS);
+    expect(normalized.source).toBe("DERIV_ACTIVE_SYMBOLS");
+    expect(normalized.markets.map((market) => market.derivSymbol)).toEqual(["frxEURUSD", "cryBTCUSD", "OTC_FAKE"]);
+    expect(normalized.markets.find((market) => market.derivSymbol === "frxEURUSD")?.symbol).toBe("EURUSD");
+    expect(normalized.markets.find((market) => market.derivSymbol === "cryBTCUSD")?.group).toBe("Cryptocurrencies");
+    expect(normalized.markets.find((market) => market.derivSymbol === "OTC_FAKE")?.price).toBe(0);
   });
 
   it("falls back to the curated catalog when the response has no supported markets", () => {

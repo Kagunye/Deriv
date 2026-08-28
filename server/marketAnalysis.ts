@@ -4,6 +4,7 @@ import {
   EconomicEvent,
   findMarket,
   MarketSnapshot,
+  MarketDefinition,
   NewsItem,
   Signal,
   calculateDynamicSignalLevels,
@@ -150,8 +151,8 @@ function createEvents(symbol: string): EconomicEvent[] {
   ];
 }
 
-export function buildMarketSnapshot(symbol: string, timeframe: Timeframe): MarketSnapshot {
-  const market = findMarket(symbol);
+export function buildMarketSnapshot(symbol: string, timeframe: Timeframe, marketOverride?: MarketDefinition): MarketSnapshot {
+  const market = marketOverride?.symbol === symbol ? marketOverride : findMarket(symbol);
   const safeTimeframe = TIMEFRAMES.includes(timeframe) ? timeframe : "1h";
   return {
     demoMode: true,

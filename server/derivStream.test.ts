@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { getDerivReconnectDelay, getDerivSourceStatus, parseDerivCandleMessage, parseDerivTickMessage } from "../client/src/lib/derivStream";
+import { getDerivReconnectDelay, getDerivSourceStatus, parseDerivCandleMessage, parseDerivTickMessage, selectCandleSubscriptions } from "../client/src/lib/derivStream";
 
 const subscriptions = [{ internalSymbol: "Volatility 75 Index", derivSymbol: "R_75" }];
 
@@ -26,6 +26,16 @@ describe("Deriv public tick stream", () => {
       { epoch: 1787856000, open: 4800, high: 4830, low: 4790, close: 4822.12 },
       { epoch: 1787856060, open: 4822.12, high: 4840, low: 4810, close: 4830.4 },
     ] });
+  });
+
+  it("limits candle subscriptions to the selected market while preserving the full tick universe", () => {
+    const allSubscriptions = [
+      { internalSymbol: "Volatility 75 Index", derivSymbol: "R_75" },
+      { internalSymbol: "BTC/USD", derivSymbol: "cryBTCUSD" },
+      { internalSymbol: "EUR/USD", derivSymbol: "frxEURUSD" },
+    ];
+    expect(selectCandleSubscriptions(allSubscriptions, "BTC/USD")).toEqual([allSubscriptions[1]]);
+    expect(selectCandleSubscriptions(allSubscriptions, "missing")).toEqual([allSubscriptions[0]]);
   });
 
   it("ignores malformed and unsubscribed messages", () => {

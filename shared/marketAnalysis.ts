@@ -1,4 +1,4 @@
-export const MARKET_GROUPS = ["Synthetic indices", "Forex", "Commodities"] as const;
+export const MARKET_GROUPS = ["Synthetic indices", "Forex", "Commodities", "Cryptocurrencies", "Stock indices", "Stocks", "ETFs", "Basket indices", "Other markets"] as const;
 export type MarketGroup = (typeof MARKET_GROUPS)[number];
 
 export const TIMEFRAMES = ["5m", "15m", "1h", "4h", "1D"] as const;

@@ -7,6 +7,10 @@ export type DerivActiveSymbol = {
   submarket_display_name?: string;
   underlying_symbol?: string;
   underlying_symbol_name?: string;
+  underlying_symbol_type?: string;
+  market?: string;
+  submarket?: string;
+  subgroup?: string;
   pip?: number;
   pip_size?: number;
 };
@@ -40,7 +44,7 @@ export function normalizeActiveSymbols(activeSymbols: DerivActiveSymbol[], fallb
     const aliases = [normalize(market.name), normalize(market.symbol), normalize(market.quote), normalize(DERIV_STREAM_SYMBOLS[market.symbol])].filter(Boolean);
     const rankedMatches = activeSymbols
       .map((item) => {
-        const derivSymbol = item.symbol ?? item.underlying_symbol;
+        const derivSymbol = activeSymbolOf(item);
         if (!derivSymbol || usedDerivSymbols.has(derivSymbol)) return undefined;
         const names = [item.display_name, item.market_display_name, item.submarket_display_name, item.underlying_symbol_name, item.symbol, item.underlying_symbol].map(normalize).filter(Boolean);
         const score = names.reduce((best, name) => Math.max(best, ...aliases.map((alias) => name === alias ? 100 : name.includes(alias) || alias.includes(name) ? 60 : 0)), 0);
@@ -56,6 +60,50 @@ export function normalizeActiveSymbols(activeSymbols: DerivActiveSymbol[], fallb
 
   if (!discovered.length) return { markets: fallback.map((market) => ({ ...market, derivSymbol: DERIV_STREAM_SYMBOLS[market.symbol] ?? market.symbol })), source: "FALLBACK_CATALOG" };
   return { markets: discovered, source: "DERIV_ACTIVE_SYMBOLS" };
+}
+
+function activeSymbolOf(item: DerivActiveSymbol) {
+  return item.symbol ?? item.underlying_symbol;
+}
+
+function categoryForActiveSymbol(item: DerivActiveSymbol): MarketGroup {
+  const raw = normalize(item.market || item.underlying_symbol_type || item.submarket);
+  if (raw.includes("synthetic") || raw.includes("derived") || raw.includes("volatility") || raw.includes("crash") || raw.includes("boom")) return "Synthetic indices";
+  if (raw.includes("crypto") || raw.includes("digital")) return "Cryptocurrencies";
+  if (raw.includes("forex") || raw.includes("currency")) return "Forex";
+  if (raw.includes("commodit") || raw.includes("metal") || raw.includes("oil")) return "Commodities";
+  if (raw.includes("stock") || raw.includes("equity") || raw.includes("share")) return "Stocks";
+  if (raw.includes("index") || raw.includes("indices")) return "Stock indices";
+  if (raw.includes("etf")) return "ETFs";
+  if (raw.includes("basket")) return "Basket indices";
+  return "Other markets";
+}
+
+function accentForCategory(group: MarketGroup, index: number) {
+  const accents = group === "Synthetic indices" ? ["violet", "coral", "lime", "blue"] : group === "Forex" ? ["blue", "coral", "lime"] : group === "Commodities" ? ["gold", "coral", "lime"] : ["blue", "violet", "gold", "coral", "lime"];
+  return accents[index % accents.length] ?? "blue";
+}
+
+export function normalizeAllActiveSymbols(activeSymbols: DerivActiveSymbol[], fallback: MarketDefinition[] = MARKETS): DiscoveredMarkets {
+  const known = normalizeActiveSymbols(activeSymbols, fallback).markets;
+  const knownByDerivSymbol = new Map(known.map((market) => [market.derivSymbol, market]));
+  const seen = new Set<string>();
+  const markets: DiscoveredMarket[] = [];
+  activeSymbols.forEach((item, index) => {
+    const derivSymbol = activeSymbolOf(item);
+    if (!derivSymbol || seen.has(derivSymbol)) return;
+    seen.add(derivSymbol);
+    const knownMarket = knownByDerivSymbol.get(derivSymbol);
+    if (knownMarket) {
+      markets.push(knownMarket);
+      return;
+    }
+    const name = item.underlying_symbol_name || item.display_name || derivSymbol;
+    const group = categoryForActiveSymbol(item);
+    const precision = decimalPlaces(item.pip_size ?? item.pip, 5);
+    markets.push({ symbol: `deriv:${derivSymbol}`, name, group, quote: derivSymbol, price: 0, change: 0, precision, accent: accentForCategory(group, index), derivSymbol });
+  });
+  return markets.length ? { markets, source: "DERIV_ACTIVE_SYMBOLS" } : fallbackDiscoveredMarkets(fallback);
 }
 
 export function fallbackDiscoveredMarkets(fallback: MarketDefinition[] = MARKETS): DiscoveredMarkets {

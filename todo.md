@@ -163,3 +163,10 @@
 - [x] Move the Live Signals table above the Price Action chart in the dashboard flow.
 - [x] Preserve responsive spacing, selected-market context, and signal/chart functionality after the reorder.
 - [x] Verify desktop/mobile section order, run tests and production build, and save the reordered-dashboard checkpoint.
+
+- [x] Expand market discovery from the curated subset to all supported Deriv active symbols with canonical metadata.
+- [x] Preserve exact live tick/candle identity, searchable/filterable cards, and safe handling for unsupported or incomplete symbols across the expanded universe.
+- [x] Verify full-market discovery and display behavior, performance, responsive UI, tests, production build, and checkpoint.
+
+- [x] Limit OHLC/ATR subscriptions to the selected market while retaining tick subscriptions for every discovered market, with regression coverage.
+- [x] Save a checkpoint for the verified full active-market expansion.

@@ -1,8 +1,8 @@
 import { startLogin } from "@/const";
 import { trpc } from "@/lib/trpc";
-import { connectDerivCandleStream, connectDerivTickStream, discoverDerivActiveSymbols } from "@/lib/derivStream";
+import { connectDerivCandleStream, connectDerivTickStream, discoverDerivActiveSymbols, selectCandleSubscriptions } from "@/lib/derivStream";
 import type { DerivStreamStatus } from "@/lib/derivStream";
-import { fallbackDiscoveredMarkets, filterAndSortDiscoveredMarkets, getDerivChartsUrl, normalizeActiveSymbols, resolveDiscoveredMarketPrice, resolveMatchingDiscoveredQuote } from "../../../shared/derivDiscovery";
+import { fallbackDiscoveredMarkets, filterAndSortDiscoveredMarkets, getDerivChartsUrl, normalizeAllActiveSymbols, resolveDiscoveredMarketPrice, resolveMatchingDiscoveredQuote } from "../../../shared/derivDiscovery";
 import type { ActiveMarketGroupFilter, ActiveMarketSort, DiscoveredMarket } from "../../../shared/derivDiscovery";
 import { ACTIVE_MARKET_PREFERENCES_STORAGE_KEY, readActiveMarketPreferences, writeActiveMarketPreferences } from "../../../shared/activeMarketPreferences";
 import {
@@ -92,11 +92,21 @@ const navItems = [
   { label: "Alerts", icon: Bell, active: false },
 ];
 
-const groupLabels: Record<MarketGroup, string> = {
+const groupLabels: Record<string, string> = {
   "Synthetic indices": "Synthetic indices",
   Forex: "Forex majors",
   Commodities: "Commodities",
+  "Cryptocurrencies": "Cryptocurrencies",
+  "Stock indices": "Stock indices",
+  Stocks: "Stocks",
+  ETFs: "ETFs",
+  "Basket indices": "Basket indices",
+  "Other markets": "Other markets",
 };
+
+function formatDisplayPrice(value: number, precision: number) {
+  return value > 0 && Number.isFinite(value) ? formatPrice(value, precision) : "Awaiting quote";
+}
 
 function formatCompactPrice(value: number, precision: number) {
   if (value >= 1000) return `${(value / 1000).toFixed(1)}k`;
@@ -138,7 +148,8 @@ export default function Home() {
   const [availableMarkets, setAvailableMarkets] = useState<DiscoveredMarket[]>(() => fallbackDiscoveredMarkets().markets);
   const [discoveryStatus, setDiscoveryStatus] = useState<DerivStreamStatus>("connecting");
 
-  const queryInput = useMemo(() => ({ symbol, timeframe }), [symbol, timeframe]);
+  const discoveredCurrentMarket = availableMarkets.find((market) => market.symbol === symbol);
+  const queryInput = useMemo(() => ({ symbol, timeframe, market: discoveredCurrentMarket }), [discoveredCurrentMarket, symbol, timeframe]);
   const historyInput = useMemo(() => ({ symbol }), [symbol]);
   const snapshotQuery = trpc.market.snapshot.useQuery(queryInput);
   const historyQuery = trpc.market.history.useQuery(historyInput);
@@ -163,7 +174,6 @@ export default function Home() {
   }, [availableMarkets, liveAtrBySymbol, liveFeedStatus, liveQuotes, liveSignalsQuery.data]);
   const aiSummaryQuery = trpc.market.aiSummary.useQuery(queryInput, { enabled: false, retry: 1 });
   const snapshot = snapshotQuery.data;
-  const discoveredCurrentMarket = availableMarkets.find((market) => market.symbol === symbol);
   const currentMarket = discoveredCurrentMarket ?? snapshot?.market ?? MARKETS[0];
   const selectedLiveQuote = discoveredCurrentMarket ? resolveMatchingDiscoveredQuote(discoveredCurrentMarket, liveQuotes) : liveQuotes[symbol];
   const selectedMarketPrecision = currentMarket.precision;
@@ -186,13 +196,14 @@ export default function Home() {
   useEffect(() => {
     const subscriptions = availableMarkets.map((market) => ({ internalSymbol: market.symbol, derivSymbol: market.derivSymbol }));
     const stream = connectDerivTickStream(subscriptions, (tick) => setLiveQuotes((current) => ({ ...current, [tick.symbol]: { price: tick.quote, epoch: tick.epoch, derivSymbol: tick.derivSymbol } })), setLiveFeedStatus);
-    const candleStream = connectDerivCandleStream(subscriptions, ({ symbol: marketSymbol, candles }) => setLiveAtrBySymbol((current) => ({ ...current, [marketSymbol]: calculateAtr(candles) ?? current[marketSymbol] })), () => undefined);
+    const candleSubscriptions = selectCandleSubscriptions(subscriptions, symbol);
+    const candleStream = connectDerivCandleStream(candleSubscriptions, ({ symbol: marketSymbol, candles }) => setLiveAtrBySymbol((current) => ({ ...current, [marketSymbol]: calculateAtr(candles) ?? current[marketSymbol] })), () => undefined);
     return () => { stream.close(); candleStream.close(); };
-  }, [availableMarkets]);
+  }, [availableMarkets, symbol]);
 
   useEffect(() => {
     const discovery = discoverDerivActiveSymbols((symbols) => {
-      const normalized = normalizeActiveSymbols(symbols);
+      const normalized = normalizeAllActiveSymbols(symbols);
       setAvailableMarkets(normalized.markets);
       setDiscoveryStatus(normalized.source === "DERIV_ACTIVE_SYMBOLS" ? "connected" : "error");
     }, setDiscoveryStatus);
@@ -281,7 +292,8 @@ export default function Home() {
     setLastRefreshed("refreshing");
   };
 
-  const groupedMarkets = (Object.keys(groupLabels) as MarketGroup[]).map((group) => ({
+  const marketGroups = useMemo(() => Array.from(new Set(availableMarkets.map((market) => market.group))).sort((left, right) => left.localeCompare(right)), [availableMarkets]);
+  const groupedMarkets = marketGroups.map((group) => ({
     group,
     markets: availableMarkets.filter((market) => market.group === group),
   }));
@@ -402,7 +414,7 @@ export default function Home() {
           </div>
           <div className="hero-price">
             <div className="hero-price-label">{selectedLiveQuote ? "Live Deriv price" : "Indicative price"} <span className="price-live-dot" /></div>
-            <div className="hero-price-value">{formatPrice(selectedLiveQuote?.price ?? currentMarket.price, selectedMarketPrecision)}</div>
+            <div className="hero-price-value">{formatDisplayPrice(selectedLiveQuote?.price ?? currentMarket.price, selectedMarketPrecision)}</div>
             <div className={`hero-price-change ${selectedLiveQuote ? "positive" : currentMarket.change >= 0 ? "positive" : "negative"}`}>
               {selectedLiveQuote ? "Live quote · Deriv" : <>{currentMarket.change >= 0 ? <ArrowUpRight className="h-4 w-4" /> : <ArrowDownRight className="h-4 w-4" />}{Math.abs(currentMarket.change).toFixed(2)}% <span>today</span></>}
             </div>
@@ -433,7 +445,7 @@ export default function Home() {
               <span>Group</span>
               <select value={marketGroupFilter} onChange={(event) => setMarketGroupFilter(event.target.value as ActiveMarketGroupFilter)} aria-label="Filter active symbols by market group">
                 <option value="all">All groups</option>
-                {(Object.keys(groupLabels) as MarketGroup[]).map((group) => <option key={group} value={group}>{groupLabels[group]}</option>)}
+                {marketGroups.map((group) => <option key={group} value={group}>{groupLabels[group] ?? group}</option>)}
               </select>
             </label>
             <label className="market-filter-select">
@@ -450,7 +462,7 @@ export default function Home() {
             {filteredMarkets.map((market) => <button type="button" className={`market-finder-card ${market.symbol === symbol ? "selected" : ""}`} key={market.symbol} onClick={() => handleMarketChange(market.symbol)} aria-pressed={market.symbol === symbol}>
               <span className={`market-finder-dot ${market.accent}`} />
               <span className="market-finder-copy"><strong>{market.name}</strong><small>{market.quote} · {market.group}</small></span>
-              <span className="market-finder-price"><strong>{formatPrice(resolveDiscoveredMarketPrice(market, liveQuotes), market.precision)}</strong><small className={resolveMatchingDiscoveredQuote(market, liveQuotes) ? "long-text" : market.change >= 0 ? "long-text" : "short-text"}>{resolveMatchingDiscoveredQuote(market, liveQuotes) ? "Live Deriv" : `${market.change >= 0 ? "+" : ""}${market.change.toFixed(2)}%`}</small></span>
+              <span className="market-finder-price"><strong>{formatDisplayPrice(resolveDiscoveredMarketPrice(market, liveQuotes), market.precision)}</strong><small className={resolveMatchingDiscoveredQuote(market, liveQuotes) ? "long-text" : market.change >= 0 ? "long-text" : "short-text"}>{resolveMatchingDiscoveredQuote(market, liveQuotes) ? "Live Deriv" : `${market.change >= 0 ? "+" : ""}${market.change.toFixed(2)}%`}</small></span>
               <ArrowUpRight className="market-finder-arrow h-3.5 w-3.5" />
             </button>)}
                       </div><div className="market-swipe-hint" aria-hidden="true">Swipe cards to explore more <ArrowUpRight className="h-3 w-3" /></div></> : <div className="market-finder-empty"><Search className="h-4 w-4" /><div><strong>No markets match that search.</strong><span>Try a quote such as EURUSD or clear one of the filters.</span></div><button type="button" onClick={() => { setMarketQuery(""); setMarketGroupFilter("all"); setMarketSort("default"); }}>Reset filters</button></div>}
