@@ -463,6 +463,8 @@ export default function Home() {
           <div className="metric-card"><div className="metric-label">Volatility regime</div><div className="metric-value">{indicators.atr}</div><div className="metric-foot"><span className="status-dot coral" />{indicators.volatility} · ATR</div></div>
         </section>
 
+        <LiveSignalsPanel snapshot={liveSignals} isLoading={liveSignalsQuery.isLoading} hasError={Boolean(liveSignalsQuery.error)} onRetry={() => liveSignalsQuery.refetch()} onSelectMarket={handleMarketChange} browserPermission={browserPermission} armedAlerts={liveAlerts} onEnableBrowserAlerts={handleEnableBrowserAlerts} onToggleAlert={handleToggleLiveAlert} contractFilter={liveContractFilter} onContractFilterChange={setLiveContractFilter} />
+
         <section className="analysis-layout">
           <div className="primary-column">
             <div className="panel chart-panel">
@@ -529,8 +531,6 @@ export default function Home() {
             </div>
           </aside>
         </section>
-
-        <LiveSignalsPanel snapshot={liveSignals} isLoading={liveSignalsQuery.isLoading} hasError={Boolean(liveSignalsQuery.error)} onRetry={() => liveSignalsQuery.refetch()} onSelectMarket={handleMarketChange} browserPermission={browserPermission} armedAlerts={liveAlerts} onEnableBrowserAlerts={handleEnableBrowserAlerts} onToggleAlert={handleToggleLiveAlert} contractFilter={liveContractFilter} onContractFilterChange={setLiveContractFilter} />
 
         <SignalHistoryPanel history={historyQuery.data} marketName={currentMarket.name} isLoading={historyQuery.isLoading} hasError={Boolean(historyQuery.error)} onRetry={() => historyQuery.refetch()} />
 

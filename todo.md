@@ -159,3 +159,7 @@
 - [x] Audit all internal-to-canonical Deriv symbol mappings and reject ambiguous or mismatched active-symbol responses.
 - [x] Ensure live ticks, OHLC candles, signal levels, market cards, hero prices, and alerts all use the same canonical Deriv symbol identity.
 - [x] Add regression tests for alias collisions, missing symbols, stale quotes, and fallback-source labeling; verify UI, TypeScript, full tests, build, and checkpoint.
+
+- [x] Move the Live Signals table above the Price Action chart in the dashboard flow.
+- [x] Preserve responsive spacing, selected-market context, and signal/chart functionality after the reorder.
+- [x] Verify desktop/mobile section order, run tests and production build, and save the reordered-dashboard checkpoint.
