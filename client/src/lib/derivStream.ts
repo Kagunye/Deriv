@@ -2,6 +2,7 @@ import type { DerivActiveSymbol } from "../../../shared/derivDiscovery";
 
 export type DerivTick = {
   symbol: string;
+  derivSymbol: string;
   quote: number;
   epoch: number;
 };
@@ -77,20 +78,20 @@ export function parseDerivTickMessage(raw: string, subscriptions: Array<{ intern
     const data = JSON.parse(raw) as { msg_type?: string; tick?: { symbol?: string; quote?: number; epoch?: number } };
     if (data.msg_type !== "tick" || !data.tick?.symbol || typeof data.tick.quote !== "number" || typeof data.tick.epoch !== "number") return undefined;
     const subscription = subscriptions.find((candidate) => candidate.derivSymbol === data.tick?.symbol);
-    return subscription ? { symbol: subscription.internalSymbol, quote: data.tick.quote, epoch: data.tick.epoch } : undefined;
+    return subscription ? { symbol: subscription.internalSymbol, derivSymbol: data.tick.symbol, quote: data.tick.quote, epoch: data.tick.epoch } : undefined;
   } catch {
     return undefined;
   }
 }
 
-export function parseDerivCandleMessage(raw: string, subscriptions: Array<{ internalSymbol: string; derivSymbol: string }>): { symbol: string; candles: DerivCandle[] } | undefined {
+export function parseDerivCandleMessage(raw: string, subscriptions: Array<{ internalSymbol: string; derivSymbol: string }>): { symbol: string; derivSymbol: string; candles: DerivCandle[] } | undefined {
   try {
     const data = JSON.parse(raw) as { msg_type?: string; req_id?: number; echo_req?: { ticks_history?: string }; candles?: Array<{ epoch?: number; open?: number; high?: number; low?: number; close?: number }> };
     if (data.msg_type !== "candles" || !Array.isArray(data.candles)) return undefined;
     const derivSymbol = data.echo_req?.ticks_history ?? subscriptions.find((_, index) => data.req_id === index + 1)?.derivSymbol;
     const subscription = subscriptions.find((candidate) => candidate.derivSymbol === derivSymbol);
     const candles = data.candles.filter((candle) => [candle.epoch, candle.open, candle.high, candle.low, candle.close].every((value) => typeof value === "number" && Number.isFinite(value))).map((candle) => ({ epoch: candle.epoch as number, open: candle.open as number, high: candle.high as number, low: candle.low as number, close: candle.close as number }));
-    return subscription && candles.length ? { symbol: subscription.internalSymbol, candles } : undefined;
+    return subscription && candles.length ? { symbol: subscription.internalSymbol, derivSymbol: subscription.derivSymbol, candles } : undefined;
   } catch {
     return undefined;
   }

@@ -20,6 +20,8 @@ export type DiscoveredMarkets = {
   source: "DERIV_ACTIVE_SYMBOLS" | "FALLBACK_CATALOG";
 };
 
+export type DiscoveredLiveQuote = { price: number; epoch?: number; derivSymbol?: string };
+
 export type ActiveMarketGroupFilter = "all" | MarketGroup;
 export type ActiveMarketSort = "default" | "name-asc" | "price-desc" | "change-desc";
 
@@ -39,7 +41,7 @@ export function normalizeActiveSymbols(activeSymbols: DerivActiveSymbol[], fallb
       const names = [item.display_name, item.market_display_name, item.submarket_display_name, item.underlying_symbol_name, item.underlying_symbol].map(normalize).filter(Boolean);
       return Boolean(item.symbol ?? item.underlying_symbol) && names.some((name) => aliases.some((alias) => name.includes(alias) || alias.includes(name)));
     });
-    const derivSymbol = match?.underlying_symbol ?? match?.symbol;
+    const derivSymbol = match?.symbol ?? match?.underlying_symbol;
     if (!derivSymbol) return [];
     return [{ ...market, name: match?.underlying_symbol_name || match?.display_name || market.name, quote: derivSymbol, precision: decimalPlaces(match?.pip_size ?? match?.pip, market.precision), derivSymbol }];
   });
@@ -52,9 +54,13 @@ export function fallbackDiscoveredMarkets(fallback: MarketDefinition[] = MARKETS
   return { markets: fallback.map((market) => ({ ...market, derivSymbol: DERIV_STREAM_SYMBOLS[market.symbol] ?? market.symbol })), source: "FALLBACK_CATALOG" };
 }
 
-export function resolveDiscoveredMarketPrice(market: DiscoveredMarket, liveQuotes: Record<string, { price: number }> = {}) {
-  const livePrice = liveQuotes[market.symbol]?.price;
-  return typeof livePrice === "number" && Number.isFinite(livePrice) ? livePrice : market.price;
+export function resolveMatchingDiscoveredQuote(market: DiscoveredMarket, liveQuotes: Record<string, DiscoveredLiveQuote> = {}) {
+  const liveQuote = liveQuotes[market.symbol];
+  return liveQuote && (!liveQuote.derivSymbol || liveQuote.derivSymbol === market.derivSymbol) && Number.isFinite(liveQuote.price) ? liveQuote : undefined;
+}
+
+export function resolveDiscoveredMarketPrice(market: DiscoveredMarket, liveQuotes: Record<string, DiscoveredLiveQuote> = {}) {
+  return resolveMatchingDiscoveredQuote(market, liveQuotes)?.price ?? market.price;
 }
 
 export function filterAndSortDiscoveredMarkets(markets: DiscoveredMarket[], group: ActiveMarketGroupFilter, query: string, sort: ActiveMarketSort): DiscoveredMarket[] {

@@ -129,3 +129,17 @@
 - [x] Add ATR and live-level tests, then verify the dashboard, TypeScript, Vitest, responsive UI, and production build.
 
 - [x] Add automated integration coverage proving selected-signal and Live Signals TP/SL switch to ATR levels and fall back when ATR data is unavailable.
+
+- [x] Audit discovered Deriv symbol metadata and identify any MT5/demo alias mismatch in current price surfaces.
+- [x] Make canonical discovered Deriv symbols the source of truth for listings, selected prices, signal rows, candles, and alerts.
+- [x] Add mapping tests proving every displayed live price belongs to the displayed Deriv symbol, including V75 variants and fallback behavior.
+- [x] Verify all price surfaces on desktop/mobile, then run TypeScript, Vitest, and the production build.
+
+- [x] Rework live tick, candle, and alert identity so canonical discovered Deriv symbols remain the source of truth with one tested mapping back to internal selection keys.
+- [x] Update selected-market, Live Signals, active-symbol, and alert displays to show matching discovered metadata and canonical symbols.
+- [x] Add integration tests covering V75/1HZ75V-style variants across quote mapping, row enrichment, selected levels, and alerts.
+- [x] Re-verify every affected price surface and alert interaction after the canonical-identity fix.
+
+- [x] Focus the dashboard page for mobile screens with a compact top bar, prioritized selected-market hero, and tighter vertical rhythm.
+- [x] Improve mobile touch targets, control wrapping, card hierarchy, and signal readability without changing market-data behavior.
+- [x] Verify 375px and wider responsive layouts, run tests and production build, and save the mobile-focused checkpoint.

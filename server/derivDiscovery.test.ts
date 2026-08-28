@@ -6,7 +6,7 @@ import { MARKETS } from "../shared/marketAnalysis";
 describe("Deriv active-symbol discovery", () => {
   it("parses the active_symbols response and maps supported markets", () => {
     const symbols = parseDerivActiveSymbolsMessage(JSON.stringify({ msg_type: "active_symbols", active_symbols: [
-      { underlying_symbol: "1HZ75V", underlying_symbol_name: "Volatility 75 (1s) Index", pip_size: 0.01 },
+      { symbol: "1HZ75V", underlying_symbol: "R_75", underlying_symbol_name: "Volatility 75 (1s) Index", pip_size: 0.01 },
       { underlying_symbol: "frxEURUSD", underlying_symbol_name: "EUR/USD", pip_size: 0.00001 },
       { underlying_symbol: "1HZ75V", underlying_symbol_name: "Duplicate Volatility 75", pip_size: 0.01 },
       { underlying_symbol: "CRASH500", underlying_symbol_name: "Crash 500 Index", pip_size: 0.01 },
@@ -21,6 +21,7 @@ describe("Deriv active-symbol discovery", () => {
     expect(normalized.markets.find((market) => market.symbol === "EURUSD")?.group).toBe("Forex");
     expect(normalized.markets.find((market) => market.symbol === "XAUUSD")?.group).toBe("Commodities");
     expect(normalized.markets[0]?.derivSymbol).toBe("1HZ75V");
+    expect(normalized.markets[0]?.quote).toBe("1HZ75V");
     expect(normalized.markets.find((market) => market.symbol === "EURUSD")?.precision).toBe(5);
   });
 
@@ -29,6 +30,14 @@ describe("Deriv active-symbol discovery", () => {
     expect(normalized.source).toBe("FALLBACK_CATALOG");
     expect(normalized.markets).toHaveLength(MARKETS.length);
     expect(normalized.markets[0]?.derivSymbol).toBe("R_75");
+  });
+
+  it("resolves a discovered live price only through the normalized internal market key", () => {
+    const discovered = normalizeActiveSymbols([{ symbol: "1HZ75V", underlying_symbol: "R_75", underlying_symbol_name: "Volatility 75 (1s) Index", pip_size: 0.01 }], MARKETS).markets[0];
+    expect(discovered).toBeDefined();
+    if (!discovered) return;
+    expect(resolveDiscoveredMarketPrice(discovered, { [discovered.symbol]: { price: 6333.67 } })).toBe(6333.67);
+    expect(resolveDiscoveredMarketPrice(discovered, { [discovered.derivSymbol]: { price: 4821.65 } })).toBe(discovered.price);
   });
 
   it("resolves live Deriv prices by market symbol and falls back safely", () => {

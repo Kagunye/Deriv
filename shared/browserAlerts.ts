@@ -2,6 +2,7 @@ export const LIVE_ALERTS_STORAGE_KEY = "derivscope.liveSignalAlerts";
 
 export type BrowserAlert = {
   symbol: string;
+  derivSymbol?: string;
   marketName: string;
   direction: "LONG" | "SHORT" | "WAIT";
   entry: number;
@@ -26,9 +27,9 @@ export function shouldTriggerBrowserAlert(alert: BrowserAlert, currentPrice: num
   return alert.enabled && !alert.triggered && isEntryHit(currentPrice, alert.entry, tolerance);
 }
 
-export function evaluateBrowserAlerts(alerts: BrowserAlert[], rows: Array<{ symbol: string; currentPrice: string }>) {
+export function evaluateBrowserAlerts(alerts: BrowserAlert[], rows: Array<{ symbol: string; derivSymbol?: string; currentPrice: string }>) {
   const triggered = alerts.filter((alert) => {
-    const row = rows.find((candidate) => candidate.symbol === alert.symbol);
+    const row = rows.find((candidate) => candidate.symbol === alert.symbol && (!alert.derivSymbol || candidate.derivSymbol === alert.derivSymbol));
     if (!row) return false;
     const tolerance = Math.max(Number(row.currentPrice) * 0.0003, 10 ** -3);
     return shouldTriggerBrowserAlert(alert, Number(row.currentPrice), tolerance);
@@ -59,5 +60,5 @@ export function upsertBrowserAlert(alerts: BrowserAlert[], next: BrowserAlert) {
 function isBrowserAlert(value: unknown): value is BrowserAlert {
   if (!value || typeof value !== "object") return false;
   const item = value as Partial<BrowserAlert>;
-  return typeof item.symbol === "string" && typeof item.marketName === "string" && (item.direction === "LONG" || item.direction === "SHORT" || item.direction === "WAIT") && typeof item.entry === "number" && typeof item.enabled === "boolean" && typeof item.triggered === "boolean" && typeof item.createdAt === "string";
+  return typeof item.symbol === "string" && (item.derivSymbol === undefined || typeof item.derivSymbol === "string") && typeof item.marketName === "string" && (item.direction === "LONG" || item.direction === "SHORT" || item.direction === "WAIT") && typeof item.entry === "number" && typeof item.enabled === "boolean" && typeof item.triggered === "boolean" && typeof item.createdAt === "string";
 }

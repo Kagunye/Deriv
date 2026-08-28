@@ -18,6 +18,8 @@ export type LiveSignalRow = {
   timeframe: string;
   status: LiveSignalStatus;
   updatedAt: string;
+  derivSymbol?: string;
+  priceSource?: "LIVE_DERIV" | "DEMO_FALLBACK";
 };
 
 export type LiveSignalsSnapshot = {

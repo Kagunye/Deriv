@@ -36,6 +36,14 @@ describe("browser signal alerts", () => {
     expect(secondPoll).toBe(false);
   });
 
+  it("requires the canonical Deriv symbol when evaluating an alert", () => {
+    const canonical = { ...baseAlert, derivSymbol: "1HZ75V" };
+    const mismatched = evaluateBrowserAlerts([canonical], [{ symbol: "EURUSD", derivSymbol: "R_75", currentPrice: "1.0842" }]);
+    const matched = evaluateBrowserAlerts([canonical], [{ symbol: "EURUSD", derivSymbol: "1HZ75V", currentPrice: "1.0842" }]);
+    expect(mismatched.triggered).toHaveLength(0);
+    expect(matched.triggered).toHaveLength(1);
+  });
+
   it("evaluates successive live-signal snapshots and suppresses a fired alert", () => {
     const outside = evaluateBrowserAlerts([baseAlert], [{ symbol: "EURUSD", currentPrice: "1.0855" }]);
     const inside = evaluateBrowserAlerts(outside.nextAlerts, [{ symbol: "EURUSD", currentPrice: "1.08425" }]);
@@ -46,6 +54,12 @@ describe("browser signal alerts", () => {
     expect(inside.nextAlerts[0]?.triggered).toBe(true);
     expect(later.triggered).toHaveLength(0);
     expect(later.nextAlerts).toEqual(inside.nextAlerts);
+  });
+
+  it("round-trips canonical Deriv symbols and rejects invalid metadata", () => {
+    const canonicalAlert = { ...baseAlert, derivSymbol: "frxEURUSD", marketName: "EUR/USD" };
+    expect(parseBrowserAlerts(serializeBrowserAlerts([canonicalAlert]))).toEqual([canonicalAlert]);
+    expect(parseBrowserAlerts(JSON.stringify([{ ...canonicalAlert, derivSymbol: 123 }]))).toEqual([]);
   });
 
   it("round-trips valid persisted alerts and ignores malformed storage", () => {

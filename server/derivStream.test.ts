@@ -14,7 +14,7 @@ describe("Deriv public tick stream", () => {
   });
 
   it("maps a Deriv tick response to the dashboard market identifier", () => {
-    expect(parseDerivTickMessage(JSON.stringify({ msg_type: "tick", tick: { symbol: "R_75", quote: 4822.12, epoch: 1787856000 } }), subscriptions)).toEqual({ symbol: "Volatility 75 Index", quote: 4822.12, epoch: 1787856000 });
+    expect(parseDerivTickMessage(JSON.stringify({ msg_type: "tick", tick: { symbol: "R_75", quote: 4822.12, epoch: 1787856000 } }), subscriptions)).toEqual({ symbol: "Volatility 75 Index", derivSymbol: "R_75", quote: 4822.12, epoch: 1787856000 });
   });
 
   it("maps a Deriv candle response to the dashboard market identifier", () => {
@@ -22,7 +22,7 @@ describe("Deriv public tick stream", () => {
       { epoch: 1787856000, open: 4800, high: 4830, low: 4790, close: 4822.12 },
       { epoch: 1787856060, open: 4822.12, high: 4840, low: 4810, close: 4830.4 },
     ] }), subscriptions);
-    expect(result).toEqual({ symbol: "Volatility 75 Index", candles: [
+    expect(result).toEqual({ symbol: "Volatility 75 Index", derivSymbol: "R_75", candles: [
       { epoch: 1787856000, open: 4800, high: 4830, low: 4790, close: 4822.12 },
       { epoch: 1787856060, open: 4822.12, high: 4840, low: 4810, close: 4830.4 },
     ] });
