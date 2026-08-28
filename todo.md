@@ -155,3 +155,7 @@
 - [x] Verify the Deriv Charts URL carries the selected Derivscope timeframe request and document that the current chart client may ignore the interval parameter.
 - [x] Carry the selected Derivscope timeframe in the canonical Deriv Charts link and surface the requested context in the UI, with the client limitation disclosed.
 - [x] Add timeframe URL mapping tests and verify responsive presentation, full test suite, TypeScript, production build, and checkpoint.
+
+- [x] Audit all internal-to-canonical Deriv symbol mappings and reject ambiguous or mismatched active-symbol responses.
+- [x] Ensure live ticks, OHLC candles, signal levels, market cards, hero prices, and alerts all use the same canonical Deriv symbol identity.
+- [x] Add regression tests for alias collisions, missing symbols, stale quotes, and fallback-source labeling; verify UI, TypeScript, full tests, build, and checkpoint.

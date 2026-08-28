@@ -153,7 +153,7 @@ export default function Home() {
         const discoveredMarket = availableMarkets.find((market) => market.symbol === row.symbol);
         const canonicalRow = discoveredMarket ? { ...row, marketName: discoveredMarket.name, group: discoveredMarket.group, derivSymbol: discoveredMarket.derivSymbol } : row;
         const liveQuote = liveQuotes[row.symbol];
-        const matchesCanonicalSymbol = !discoveredMarket?.derivSymbol || !liveQuote?.derivSymbol || liveQuote.derivSymbol === discoveredMarket.derivSymbol;
+        const matchesCanonicalSymbol = Boolean(discoveredMarket?.derivSymbol && liveQuote?.derivSymbol === discoveredMarket.derivSymbol);
         if (!liveQuote || !matchesCanonicalSymbol) return { ...canonicalRow, priceSource: "DEMO_FALLBACK" as const };
         const precision = discoveredMarket?.precision ?? 5;
         const liveRow = applyLiveLevelsToRow(canonicalRow, liveQuote.price, precision, liveAtrBySymbol[row.symbol]);

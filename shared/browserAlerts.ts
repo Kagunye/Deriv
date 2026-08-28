@@ -27,14 +27,17 @@ export function shouldTriggerBrowserAlert(alert: BrowserAlert, currentPrice: num
   return alert.enabled && !alert.triggered && isEntryHit(currentPrice, alert.entry, tolerance);
 }
 
-export function evaluateBrowserAlerts(alerts: BrowserAlert[], rows: Array<{ symbol: string; derivSymbol?: string; currentPrice: string }>) {
+export function evaluateBrowserAlerts(alerts: BrowserAlert[], rows: Array<{ symbol: string; derivSymbol?: string; currentPrice: string; updatedAt?: string }>, now = Date.now()) {
   const triggered = alerts.filter((alert) => {
-    const row = rows.find((candidate) => candidate.symbol === alert.symbol && (!alert.derivSymbol || candidate.derivSymbol === alert.derivSymbol));
-    if (!row) return false;
-    const tolerance = Math.max(Number(row.currentPrice) * 0.0003, 10 ** -3);
-    return shouldTriggerBrowserAlert(alert, Number(row.currentPrice), tolerance);
+    if (!alert.derivSymbol) return false;
+    const row = rows.find((candidate) => candidate.symbol === alert.symbol && candidate.derivSymbol === alert.derivSymbol);
+    if (!row || (row.updatedAt && now - Date.parse(row.updatedAt) > 120_000)) return false;
+    const currentPrice = Number(row.currentPrice);
+    if (!Number.isFinite(currentPrice)) return false;
+    const tolerance = Math.max(currentPrice * 0.0003, 10 ** -3);
+    return shouldTriggerBrowserAlert(alert, currentPrice, tolerance);
   });
-  const nextAlerts = triggered.length ? alerts.map((alert) => triggered.some((item) => item.symbol === alert.symbol) ? { ...alert, triggered: true } : alert) : alerts;
+  const nextAlerts = triggered.length ? alerts.map((alert) => triggered.some((item) => item.symbol === alert.symbol && item.derivSymbol === alert.derivSymbol) ? { ...alert, triggered: true } : alert) : alerts;
   return { triggered, nextAlerts };
 }
 
@@ -60,5 +63,5 @@ export function upsertBrowserAlert(alerts: BrowserAlert[], next: BrowserAlert) {
 function isBrowserAlert(value: unknown): value is BrowserAlert {
   if (!value || typeof value !== "object") return false;
   const item = value as Partial<BrowserAlert>;
-  return typeof item.symbol === "string" && (item.derivSymbol === undefined || typeof item.derivSymbol === "string") && typeof item.marketName === "string" && (item.direction === "LONG" || item.direction === "SHORT" || item.direction === "WAIT") && typeof item.entry === "number" && typeof item.enabled === "boolean" && typeof item.triggered === "boolean" && typeof item.createdAt === "string";
+  return typeof item.symbol === "string" && typeof item.derivSymbol === "string" && item.derivSymbol.length > 0 && typeof item.marketName === "string" && (item.direction === "LONG" || item.direction === "SHORT" || item.direction === "WAIT") && typeof item.entry === "number" && typeof item.enabled === "boolean" && typeof item.triggered === "boolean" && typeof item.createdAt === "string";
 }

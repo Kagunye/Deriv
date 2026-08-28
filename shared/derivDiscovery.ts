@@ -35,15 +35,23 @@ function decimalPlaces(pip: number | undefined, fallback: number) {
 }
 
 export function normalizeActiveSymbols(activeSymbols: DerivActiveSymbol[], fallback: MarketDefinition[] = MARKETS): DiscoveredMarkets {
+  const usedDerivSymbols = new Set<string>();
   const discovered = fallback.flatMap((market) => {
-    const aliases = [normalize(market.name), normalize(market.symbol), normalize(market.quote)].filter(Boolean);
-    const match = activeSymbols.find((item) => {
-      const names = [item.display_name, item.market_display_name, item.submarket_display_name, item.underlying_symbol_name, item.underlying_symbol].map(normalize).filter(Boolean);
-      return Boolean(item.symbol ?? item.underlying_symbol) && names.some((name) => aliases.some((alias) => name.includes(alias) || alias.includes(name)));
-    });
-    const derivSymbol = match?.symbol ?? match?.underlying_symbol;
-    if (!derivSymbol) return [];
-    return [{ ...market, name: match?.underlying_symbol_name || match?.display_name || market.name, quote: derivSymbol, precision: decimalPlaces(match?.pip_size ?? match?.pip, market.precision), derivSymbol }];
+    const aliases = [normalize(market.name), normalize(market.symbol), normalize(market.quote), normalize(DERIV_STREAM_SYMBOLS[market.symbol])].filter(Boolean);
+    const rankedMatches = activeSymbols
+      .map((item) => {
+        const derivSymbol = item.symbol ?? item.underlying_symbol;
+        if (!derivSymbol || usedDerivSymbols.has(derivSymbol)) return undefined;
+        const names = [item.display_name, item.market_display_name, item.submarket_display_name, item.underlying_symbol_name, item.symbol, item.underlying_symbol].map(normalize).filter(Boolean);
+        const score = names.reduce((best, name) => Math.max(best, ...aliases.map((alias) => name === alias ? 100 : name.includes(alias) || alias.includes(name) ? 60 : 0)), 0);
+        return score ? { item, derivSymbol, score } : undefined;
+      })
+      .filter((match): match is { item: DerivActiveSymbol; derivSymbol: string; score: number } => Boolean(match))
+      .sort((left, right) => right.score - left.score || left.derivSymbol.localeCompare(right.derivSymbol));
+    const best = rankedMatches[0];
+    if (!best || best.score < 60 || rankedMatches[1]?.score === best.score) return [];
+    usedDerivSymbols.add(best.derivSymbol);
+    return [{ ...market, name: best.item.underlying_symbol_name || best.item.display_name || market.name, quote: best.derivSymbol, precision: decimalPlaces(best.item.pip_size ?? best.item.pip, market.precision), derivSymbol: best.derivSymbol }];
   });
 
   if (!discovered.length) return { markets: fallback.map((market) => ({ ...market, derivSymbol: DERIV_STREAM_SYMBOLS[market.symbol] ?? market.symbol })), source: "FALLBACK_CATALOG" };
@@ -56,7 +64,7 @@ export function fallbackDiscoveredMarkets(fallback: MarketDefinition[] = MARKETS
 
 export function resolveMatchingDiscoveredQuote(market: DiscoveredMarket, liveQuotes: Record<string, DiscoveredLiveQuote> = {}) {
   const liveQuote = liveQuotes[market.symbol];
-  return liveQuote && (!liveQuote.derivSymbol || liveQuote.derivSymbol === market.derivSymbol) && Number.isFinite(liveQuote.price) ? liveQuote : undefined;
+  return liveQuote && liveQuote.derivSymbol === market.derivSymbol && Number.isFinite(liveQuote.price) ? liveQuote : undefined;
 }
 
 export function resolveDiscoveredMarketPrice(market: DiscoveredMarket, liveQuotes: Record<string, DiscoveredLiveQuote> = {}) {

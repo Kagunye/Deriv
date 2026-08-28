@@ -32,21 +32,32 @@ describe("Deriv active-symbol discovery", () => {
     expect(normalized.markets[0]?.derivSymbol).toBe("R_75");
   });
 
-  it("resolves a discovered live price only through the normalized internal market key", () => {
+  it("resolves a discovered live price only through the internal key and exact canonical Deriv symbol", () => {
     const discovered = normalizeActiveSymbols([{ symbol: "1HZ75V", underlying_symbol: "R_75", underlying_symbol_name: "Volatility 75 (1s) Index", pip_size: 0.01 }], MARKETS).markets[0];
     expect(discovered).toBeDefined();
     if (!discovered) return;
-    expect(resolveDiscoveredMarketPrice(discovered, { [discovered.symbol]: { price: 6333.67 } })).toBe(6333.67);
-    expect(resolveDiscoveredMarketPrice(discovered, { [discovered.derivSymbol]: { price: 4821.65 } })).toBe(discovered.price);
+    expect(resolveDiscoveredMarketPrice(discovered, { [discovered.symbol]: { price: 6333.67, derivSymbol: discovered.derivSymbol } })).toBe(6333.67);
+    expect(resolveDiscoveredMarketPrice(discovered, { [discovered.symbol]: { price: 6333.67 } })).toBe(discovered.price);
+    expect(resolveDiscoveredMarketPrice(discovered, { [discovered.symbol]: { price: 4821.65, derivSymbol: "R_75" } })).toBe(discovered.price);
   });
 
   it("resolves live Deriv prices by market symbol and falls back safely", () => {
     const market = fallbackDiscoveredMarkets(MARKETS).markets[0];
     expect(market).toBeDefined();
     if (!market) return;
-    expect(resolveDiscoveredMarketPrice(market, { [market.symbol]: { price: 4822.12 } })).toBe(4822.12);
-    expect(resolveDiscoveredMarketPrice(market, { [market.symbol]: { price: Number.NaN } })).toBe(market.price);
+    expect(resolveDiscoveredMarketPrice(market, { [market.symbol]: { price: 4822.12, derivSymbol: market.derivSymbol } })).toBe(4822.12);
+    expect(resolveDiscoveredMarketPrice(market, { [market.symbol]: { price: 4822.12 } })).toBe(market.price);
+    expect(resolveDiscoveredMarketPrice(market, { [market.symbol]: { price: 4822.12, derivSymbol: "WRONG_SYMBOL" } })).toBe(market.price);
+    expect(resolveDiscoveredMarketPrice(market, { [market.symbol]: { price: Number.NaN, derivSymbol: market.derivSymbol } })).toBe(market.price);
     expect(resolveDiscoveredMarketPrice(market)).toBe(market.price);
+  });
+
+  it("does not reuse one active Deriv symbol for multiple internal markets", () => {
+    const normalized = normalizeActiveSymbols([
+      { symbol: "1HZ75V", underlying_symbol_name: "Volatility 75 Index", pip_size: 0.01 },
+      { symbol: "1HZ75V", underlying_symbol_name: "Volatility 75 (1s) Index", pip_size: 0.01 },
+    ], MARKETS);
+    expect(new Set(normalized.markets.map((market) => market.derivSymbol)).size).toBe(normalized.markets.length);
   });
 
   it("builds Deriv Charts links from the canonical symbol", () => {
