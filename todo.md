@@ -217,3 +217,6 @@
 
 - [x] Keep Entry, TP, and SL constant while recalculating selected signal strength and context from the latest live price.
 - [x] Add regression coverage proving live strength changes do not mutate signal levels, then verify UI, TypeScript, build, and checkpoint.
+
+- [x] Show the original Entry price in the selected signal context when that signal is closed at TP or SL, with closed outcome and result status.
+- [x] Add regression coverage and verify the closed signal context on desktop/mobile with tests, TypeScript, build, and checkpoint.

@@ -454,7 +454,7 @@ button:disabled { cursor: wait; opacity: .6; }
 }
 
 /* Research transparency and risk tools */
-.signal-reasoning { margin-top: 12px; padding: 12px; border: 1px solid #ebe7de; border-radius: 10px; background: #fbfaf6; }
+.signal-closed-banner { display: grid; gap: 4px; margin-top: 12px; padding: 10px 12px; border: 1px solid #dcebc1; border-radius: 9px; color: #628b3f; background: #f5fbe9; }.signal-closed-banner.loss { border-color: #f0d4c5; color: #b16e4e; background: #fff5ef; }.signal-closed-banner strong { font: 600 10px "DM Sans", sans-serif; }.signal-closed-banner span { color: inherit; font: 8px "DM Mono", monospace; }.signal-reasoning { margin-top: 12px; padding: 12px; border: 1px solid #ebe7de; border-radius: 10px; background: #fbfaf6; }
 .signal-reasoning > span, .position-size-header span { color: #8a8379; font: 9px "DM Mono", monospace; letter-spacing: .05em; text-transform: uppercase; }
 .reasoning-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-top: 9px; }
 .reasoning-grid div { display: grid; gap: 3px; min-width: 0; }
