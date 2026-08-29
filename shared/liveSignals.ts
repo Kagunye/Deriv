@@ -4,6 +4,15 @@ import type { DerivMarketAvailability } from "./derivDiscovery";
 
 export type LiveSignalStatus = "ACTIVE" | "WAIT";
 export type LiveContractFilter = "ALL" | "BUY" | "SELL";
+export const LIVE_QUOTE_MAX_AGE_SECONDS = 120;
+
+export function isLiveQuoteFresh(epoch: number, nowEpoch = Math.floor(Date.now() / 1000), maxAgeSeconds = LIVE_QUOTE_MAX_AGE_SECONDS) {
+  return Number.isFinite(epoch) && epoch > 0 && epoch <= nowEpoch && nowEpoch - epoch <= maxAgeSeconds;
+}
+
+export function isLiveSignalEligible({ marketStatus, hasCanonicalQuote, feedConnected, quoteFresh }: { marketStatus?: DerivMarketAvailability; hasCanonicalQuote: boolean; feedConnected: boolean; quoteFresh: boolean }) {
+  return marketStatus === "OPEN" && hasCanonicalQuote && feedConnected && quoteFresh;
+}
 
 export type LiveSignalRow = {
   symbol: string;

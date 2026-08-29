@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildLiveSignals } from "./liveSignals";
-import { applyLiveLevelsToRow, applyLiveQuoteToRow, applyMarketAvailabilityToRow, countActiveLiveSignalFilters, filterLiveSignals, getLiveSignalFilterBadgeText, sortLiveSignals } from "../shared/liveSignals";
+import { applyLiveLevelsToRow, applyLiveQuoteToRow, applyMarketAvailabilityToRow, countActiveLiveSignalFilters, filterLiveSignals, getLiveSignalFilterBadgeText, isLiveQuoteFresh, isLiveSignalEligible, sortLiveSignals } from "../shared/liveSignals";
 
 describe("live signals", () => {
   it("aggregates current signals across supported markets in demo mode", () => {
@@ -52,6 +52,16 @@ describe("live signals", () => {
     const fallbackRow = applyLiveLevelsToRow(row, 5000, 2);
     expect(fallbackRow.takeProfit).toBe("5031.50");
     expect(fallbackRow.stopLoss).toBe("4985.00");
+  });
+
+  it("requires a fresh canonical quote and open connected market for live eligibility", () => {
+    expect(isLiveQuoteFresh(1_000, 1_100, 120)).toBe(true);
+    expect(isLiveQuoteFresh(900, 1_100, 120)).toBe(false);
+    expect(isLiveQuoteFresh(1_101, 1_100, 120)).toBe(false);
+    expect(isLiveSignalEligible({ marketStatus: "OPEN", hasCanonicalQuote: true, feedConnected: true, quoteFresh: true })).toBe(true);
+    expect(isLiveSignalEligible({ marketStatus: "CLOSED", hasCanonicalQuote: true, feedConnected: true, quoteFresh: true })).toBe(false);
+    expect(isLiveSignalEligible({ marketStatus: "OPEN", hasCanonicalQuote: true, feedConnected: true, quoteFresh: false })).toBe(false);
+    expect(isLiveSignalEligible({ marketStatus: "OPEN", hasCanonicalQuote: false, feedConnected: true, quoteFresh: true })).toBe(false);
   });
 
   it("downgrades closed, suspended, and unknown markets from active signals", () => {

@@ -78,3 +78,5 @@ Closed-market verification on 2026-08-29: mobile and desktop previews retain rea
 Closed-market final verification on 2026-08-29: mobile and desktop Live Signals layouts remain readable after status guards. The row contract now has a testable availability overlay: only OPEN preserves ACTIVE; CLOSED, SUSPENDED, and UNKNOWN become WAIT, are labeled explicitly, and their alert controls are disabled in the UI.
 
 Saved-status label verification on 2026-08-29: mobile and desktop market finder and Live Signals headers no longer display “Saved locally.” Search, filter, sort, and local-storage persistence behavior remain unchanged; the cleaned headers preserve the market count and filter controls.
+
+Live-only verification on 2026-08-29: when the Deriv stream is not connected or no quote is fresh and canonical, the Live Signals panel displays “No verified live signals available” rather than demo rows. Mobile and desktop layouts remain readable; research price-action, signal reasoning, and Signal History remain available separately.

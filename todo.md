@@ -203,3 +203,8 @@
 - [x] Save a checkpoint for the closed-market Live Signals fix after the final status regression coverage and responsive verification.
 
 - [x] Remove visible “Saved locally” labels while preserving local-storage preference persistence and its tests.
+
+- [x] Exclude closed, suspended, unknown, stale, and quote-unavailable markets from Live Signals so only verified live rows appear.
+- [x] Keep research history separate, add live-only regression coverage, and verify responsive UI, tests, TypeScript, build, and checkpoint.
+
+- [x] Save a checkpoint for the live-only Live Signals update after final validation and responsive verification.
