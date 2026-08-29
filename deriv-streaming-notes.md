@@ -76,3 +76,5 @@ Stable-level verification on 2026-08-29: mobile and desktop Live Signals tables 
 Closed-market verification on 2026-08-29: mobile and desktop previews retain readable Live Signals layout. Rows now distinguish OPEN activity from CLOSED, SUSPENDED, and STATUS UNKNOWN states; non-open rows are forced to WAIT, do not receive live-price eligibility, and have their alert control disabled. Official active_symbols fields exchange_is_open and is_trading_suspended are normalized into canonical availability states.
 
 Closed-market final verification on 2026-08-29: mobile and desktop Live Signals layouts remain readable after status guards. The row contract now has a testable availability overlay: only OPEN preserves ACTIVE; CLOSED, SUSPENDED, and UNKNOWN become WAIT, are labeled explicitly, and their alert controls are disabled in the UI.
+
+Saved-status label verification on 2026-08-29: mobile and desktop market finder and Live Signals headers no longer display “Saved locally.” Search, filter, sort, and local-storage persistence behavior remain unchanged; the cleaned headers preserve the market count and filter controls.

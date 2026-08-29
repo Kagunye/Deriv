@@ -201,3 +201,5 @@
 - [x] Preserve visible research rows with honest non-tradable status, add regression coverage, and verify mobile/desktop UI, tests, TypeScript, build, and checkpoint.
 
 - [x] Save a checkpoint for the closed-market Live Signals fix after the final status regression coverage and responsive verification.
+
+- [x] Remove visible “Saved locally” labels while preserving local-storage preference persistence and its tests.
