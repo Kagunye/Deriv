@@ -220,3 +220,6 @@
 
 - [x] Show the original Entry price in the selected signal context when that signal is closed at TP or SL, with closed outcome and result status.
 - [x] Add regression coverage and verify the closed signal context on desktop/mobile with tests, TypeScript, build, and checkpoint.
+
+- [x] Show live signal status, live Deriv quote, timestamp, and live strength in the selected signal context while retaining fixed Entry, TP, and SL.
+- [x] Add regression coverage and verify the live-context presentation on desktop/mobile with tests, TypeScript, build, and checkpoint.
