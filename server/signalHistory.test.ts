@@ -28,6 +28,13 @@ describe("signal history", () => {
     expect(history.records[0]?.entry).not.toContain("4821");
   });
 
+  it("keeps market identity on every historical signal record", () => {
+    const history = buildSignalHistory("XAUUSD");
+    expect(history.records).toHaveLength(8);
+    expect(history.records.every((record) => record.marketName === "Gold / US Dollar")).toBe(true);
+    expect(history.records.every((record) => record.symbol === "XAUUSD")).toBe(true);
+  });
+
   it("segments closed performance by transparent market condition labels", () => {
     const records = buildSignalHistory("EURUSD").records;
     const metrics = calculateResearchMetrics(records);

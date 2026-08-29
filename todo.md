@@ -208,3 +208,6 @@
 - [x] Keep research history separate, add live-only regression coverage, and verify responsive UI, tests, TypeScript, build, and checkpoint.
 
 - [x] Save a checkpoint for the live-only Live Signals update after final validation and responsive verification.
+
+- [x] Show the historical signal market name and canonical Deriv symbol prominently in Past Signal Review without changing outcomes or R metrics.
+- [x] Add regression coverage and verify market context on mobile/desktop with tests, TypeScript, build, and checkpoint.
