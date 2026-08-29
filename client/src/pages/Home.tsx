@@ -150,7 +150,7 @@ export default function Home() {
 
   const discoveredCurrentMarket = availableMarkets.find((market) => market.symbol === symbol);
   const queryInput = useMemo(() => ({ symbol, timeframe, market: discoveredCurrentMarket }), [discoveredCurrentMarket, symbol, timeframe]);
-  const historyInput = useMemo(() => ({ symbol }), [symbol]);
+  const historyInput = useMemo(() => ({ symbol, market: discoveredCurrentMarket }), [discoveredCurrentMarket, symbol]);
   const snapshotQuery = trpc.market.snapshot.useQuery(queryInput);
   const historyQuery = trpc.market.history.useQuery(historyInput);
   const liveSignalsQuery = trpc.market.liveSignals.useQuery(undefined, { refetchInterval: 15000, staleTime: 0 });

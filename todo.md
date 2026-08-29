@@ -170,3 +170,18 @@
 
 - [x] Limit OHLC/ATR subscriptions to the selected market while retaining tick subscriptions for every discovered market, with regression coverage.
 - [x] Save a checkpoint for the verified full active-market expansion.
+
+- [ ] Push the latest saved Derivscope code to the user’s GitHub repository and verify the remote commit or export result.
+
+- [x] Diagnose and fix the non-working Signal History section, including query loading/error handling, selected-market filtering, table rendering, and equity curve output.
+- [x] Add regression coverage and verify Signal History on mobile and desktop with full tests, TypeScript, production build, and checkpoint.
+
+- [x] Verify the repaired Signal History table and equity curve on a desktop viewport and record the result.
+- [x] Save a checkpoint after the Signal History fix once desktop and mobile verification are complete.
+
+- [ ] Reposition the product as a Research & Analysis Workspace and clearly separate live market data from demo/backtested research signals.
+- [ ] Replace misleading or broken timestamp/source copy with accurate live-tick timestamps and honest fallback labeling.
+- [ ] Add transparent signal reasoning covering trend, momentum, volatility, and structure rather than only directional output.
+- [ ] Add drawdown, loss-streak, and condition-aware research metrics where the current demo history supports them.
+- [ ] Add a position-size calculator based on account balance, risk percentage, and stop-loss distance, with educational risk disclosures.
+- [ ] Validate the new contracts/calculations and responsive UI with tests, TypeScript, production build, and checkpoint.

@@ -1,9 +1,11 @@
 import { contractTypeForDirection, findMarket } from "../shared/marketAnalysis";
+import type { MarketDefinition } from "../shared/marketAnalysis";
 import { buildEquityCurve, calculateSignalAccuracy, HistoricalSignal, SignalHistory } from "../shared/signalHistory";
 
-export function buildSignalHistory(symbol: string): SignalHistory {
-  const market = findMarket(symbol);
-  const unit = Math.max(market.price * 0.003, market.precision > 3 ? 0.00042 : 0.14);
+export function buildSignalHistory(symbol: string, marketOverride?: MarketDefinition): SignalHistory {
+  const market = marketOverride?.symbol === symbol ? marketOverride : findMarket(symbol);
+  const referencePrice = market.price > 0 ? market.price : 1;
+  const unit = Math.max(referencePrice * 0.003, market.precision > 3 ? 0.00042 : 0.14);
   const isShortMarket = market.symbol === "GBPJPY" || market.symbol === "BRENT" || market.symbol.includes("Crash");
   const outcomes: Array<HistoricalSignal["outcome"]> = ["TP hit", "TP hit", "SL hit", "TP hit", "Open", "TP hit", "SL hit", "TP hit"];
   const demoHistoryAnchor = Date.parse("2026-08-27T00:00:00.000Z");
@@ -11,7 +13,7 @@ export function buildSignalHistory(symbol: string): SignalHistory {
 
   const records = outcomes.map((outcome, index) => {
     const direction = (isShortMarket ? index % 2 === 0 : index % 3 === 0) ? "SHORT" : "LONG";
-    const reference = market.price + (index - 3) * unit * 0.38;
+    const reference = referencePrice + (index - 3) * unit * 0.38;
     const entry = reference;
     const takeProfit = direction === "LONG" ? entry + unit * 2.1 : entry - unit * 2.1;
     const stopLoss = direction === "LONG" ? entry - unit : entry + unit;

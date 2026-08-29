@@ -41,8 +41,8 @@ export const appRouter = router({
       )
       .query(({ input }) => generateMarketSummary(input.symbol, input.timeframe)),
     history: publicProcedure
-      .input(z.object({ symbol: z.string().default(MARKETS[0].symbol) }))
-      .query(({ input }) => buildSignalHistory(input.symbol)),
+      .input(z.object({ symbol: z.string().default(MARKETS[0].symbol), market: dynamicMarketInput.optional() }))
+      .query(({ input }) => buildSignalHistory(input.symbol, input.market)),
     liveSignals: publicProcedure.query(() => buildLiveSignals(Date.now())),
   }),
 });

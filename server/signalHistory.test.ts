@@ -21,6 +21,13 @@ describe("signal history", () => {
     expect(buildSignalHistory("Volatility 75 Index")).toEqual(history);
   });
 
+  it("uses dynamic discovered market context instead of falling back to V75", () => {
+    const history = buildSignalHistory("deriv:cryBTCUSD", { symbol: "deriv:cryBTCUSD", name: "Bitcoin / US Dollar", group: "Cryptocurrencies", quote: "cryBTCUSD", price: 77371.807, change: 0, precision: 3, accent: "violet" });
+    expect(history.symbol).toBe("deriv:cryBTCUSD");
+    expect(history.records[0]?.marketName).toBe("Bitcoin / US Dollar");
+    expect(history.records[0]?.entry).not.toContain("4821");
+  });
+
   it("keeps accuracy based only on closed signals", () => {
     const records = buildSignalHistory("EURUSD").records;
     const summary = calculateSignalAccuracy(records);
