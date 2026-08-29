@@ -176,6 +176,18 @@ export function applyLiveLevelsToSignal(signal: Signal, price: number, precision
   return { ...signal, entry: `${levels.entry} · on confirmation`, target: levels.takeProfit, stop: levels.stopLoss, takeProfit: levels.takeProfit, stopLoss: levels.stopLoss };
 }
 
+export function applyLiveSignalContext(signal: Signal, livePrice: number): Signal {
+  if (!Number.isFinite(livePrice) || livePrice <= 0 || signal.direction === "WAIT") return signal;
+  const entry = Number(signal.entry.split(" ·")[0]);
+  const target = Number(signal.takeProfit);
+  const stop = Number(signal.stopLoss);
+  const rewardDistance = Math.abs(target - entry);
+  if (![entry, target, stop, rewardDistance].every(Number.isFinite) || rewardDistance <= 0) return signal;
+  const progress = signal.direction === "LONG" ? (livePrice - entry) / rewardDistance : (entry - livePrice) / rewardDistance;
+  const liveStrength = Math.round(Math.max(0, Math.min(100, signal.strength + progress * 18)));
+  return { ...signal, strength: liveStrength, confidence: liveStrength };
+}
+
 export type Signal = {
   direction: SignalDirection;
   contractType: SignalContractType;

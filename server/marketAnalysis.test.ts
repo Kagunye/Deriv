@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildMarketSnapshot } from "./marketAnalysis";
-import { applyLiveLevelsToSignal, calculateAtr, calculateDynamicSignalLevels, contractTypeForDirection, MARKETS } from "../shared/marketAnalysis";
+import { applyLiveLevelsToSignal, applyLiveSignalContext, calculateAtr, calculateDynamicSignalLevels, contractTypeForDirection, MARKETS } from "../shared/marketAnalysis";
 
 describe("market analysis snapshot", () => {
   it("maps directions to contract types without turning WAIT into an order", () => {
@@ -29,6 +29,22 @@ describe("market analysis snapshot", () => {
     expect(liveWithoutAtr.takeProfit).toBe("5031.50");
     expect(liveWithoutAtr.stopLoss).toBe("4985.00");
     expect(applyLiveLevelsToSignal(original, Number.NaN, 2, 100)).toEqual(original);
+  });
+
+  it("updates live signal strength from price without moving fixed levels", () => {
+    const original = buildMarketSnapshot(MARKETS[0].symbol, "1h").signal;
+    const entry = Number(original.entry.split(" ·")[0]);
+    const movedUp = applyLiveSignalContext(original, entry + 100);
+    const movedDown = applyLiveSignalContext(original, entry - 100);
+    expect(movedUp.strength).toBeGreaterThan(original.strength);
+    expect(movedDown.strength).toBeLessThan(original.strength);
+    expect(movedUp.entry).toBe(original.entry);
+    expect(movedUp.takeProfit).toBe(original.takeProfit);
+    expect(movedUp.stopLoss).toBe(original.stopLoss);
+    expect(movedDown.entry).toBe(original.entry);
+    expect(movedDown.takeProfit).toBe(original.takeProfit);
+    expect(movedDown.stopLoss).toBe(original.stopLoss);
+    expect(applyLiveSignalContext(original, Number.NaN)).toEqual(original);
   });
 
   it("returns a transparent demo snapshot for the default market", () => {

@@ -214,3 +214,6 @@
 
 - [x] Move a live signal to Signal History when its live price reaches TP or SL, with the correct outcome, close time, and R result.
 - [x] Remove completed live signals from the active board and add regression coverage for one-time completion behavior.
+
+- [x] Keep Entry, TP, and SL constant while recalculating selected signal strength and context from the latest live price.
+- [x] Add regression coverage proving live strength changes do not mutate signal levels, then verify UI, TypeScript, build, and checkpoint.

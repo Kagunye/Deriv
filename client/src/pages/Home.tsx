@@ -39,7 +39,7 @@ import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import {
   AlertPreferences,
-  applyLiveLevelsToSignal,
+  applyLiveSignalContext,
   calculateAtr,
   formatPrice,
   MarketDefinition,
@@ -340,7 +340,7 @@ export default function Home() {
 
   const { signal: snapshotSignal, indicators } = snapshot;
   const selectedLiveAtr = liveAtrBySymbol[symbol];
-  const signal = selectedLiveQuote ? applyLiveLevelsToSignal(snapshotSignal, selectedLiveQuote.price, selectedMarketPrecision, selectedLiveAtr) : snapshotSignal;
+  const signal = selectedLiveQuote ? applyLiveSignalContext(snapshotSignal, selectedLiveQuote.price) : snapshotSignal;
   const isLong = signal.direction === "LONG";
   const isShort = signal.direction === "SHORT";
 
