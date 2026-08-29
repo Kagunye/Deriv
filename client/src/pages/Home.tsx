@@ -55,10 +55,10 @@ import {
   updateAlertPreferences,
 } from "../../../shared/alertPreferences";
 import type { AiMarketSummary } from "../../../shared/aiSummary";
-import { getSignalHistoryViewState } from "../../../shared/signalHistory";
+import { buildEquityCurve, calculateResearchMetrics, calculateSignalAccuracy, getSignalHistoryViewState } from "../../../shared/signalHistory";
 import { calculatePositionSize } from "../../../shared/riskManagement";
 import type { SignalHistory } from "../../../shared/signalHistory";
-import { applyLiveQuoteToRow, applyMarketAvailabilityToRow, countActiveLiveSignalFilters, filterLiveSignals, getLiveSignalFilterBadgeText, isLiveQuoteFresh, isLiveSignalEligible } from "../../../shared/liveSignals";
+import { applyLiveQuoteToRow, applyMarketAvailabilityToRow, completedLiveSignalToHistory, countActiveLiveSignalFilters, evaluateLiveSignalOutcome, filterLiveSignals, getLiveSignalFilterBadgeText, getLiveSignalIdentity, isLiveQuoteFresh, isLiveSignalEligible } from "../../../shared/liveSignals";
 import type { LiveContractFilter, LiveSignalsSnapshot, LiveSignalRow } from "../../../shared/liveSignals";
 import { evaluateBrowserAlerts, LIVE_ALERTS_STORAGE_KEY, normalizeBrowserPermission, parseBrowserAlerts, serializeBrowserAlerts, upsertBrowserAlert } from "../../../shared/browserAlerts";
 import type { BrowserAlert, BrowserPermission } from "../../../shared/browserAlerts";
@@ -145,6 +145,7 @@ export default function Home() {
   const [browserPermission, setBrowserPermission] = useState<BrowserPermission>("default");
   const [liveQuotes, setLiveQuotes] = useState<Record<string, { price: number; epoch: number; derivSymbol?: string }>>({});
   const [liveAtrBySymbol, setLiveAtrBySymbol] = useState<Record<string, number>>({});
+  const [completedLiveHistory, setCompletedLiveHistory] = useState<import("../../../shared/signalHistory").HistoricalSignal[]>([]);
   const [liveFeedStatus, setLiveFeedStatus] = useState<DerivStreamStatus>("connecting");
   const [availableMarkets, setAvailableMarkets] = useState<DiscoveredMarket[]>(() => fallbackDiscoveredMarkets().markets);
   const [discoveryStatus, setDiscoveryStatus] = useState<DerivStreamStatus>("connecting");
@@ -157,26 +158,50 @@ export default function Home() {
   const snapshotQuery = trpc.market.snapshot.useQuery(queryInput);
   const historyQuery = trpc.market.history.useQuery(historyInput);
   const liveSignalsQuery = trpc.market.liveSignals.useQuery(undefined, { refetchInterval: 15000, staleTime: 0 });
+  const liveCandidateRows = useMemo(() => {
+    if (!liveSignalsQuery.data) return [];
+    return liveSignalsQuery.data.rows.flatMap((row) => {
+      const discoveredMarket = availableMarkets.find((market) => market.symbol === row.symbol);
+      const canonicalRow = discoveredMarket ? applyMarketAvailabilityToRow({ ...row, marketName: discoveredMarket.name, group: discoveredMarket.group, derivSymbol: discoveredMarket.derivSymbol }, discoveredMarket.availability) : row;
+      const liveQuote = liveQuotes[row.symbol];
+      const marketIsOpen = discoveredMarket?.availability === "OPEN";
+      const matchesCanonicalSymbol = Boolean(marketIsOpen && discoveredMarket?.derivSymbol && liveQuote?.derivSymbol === discoveredMarket.derivSymbol);
+      const quoteFresh = liveQuote ? isLiveQuoteFresh(liveQuote.epoch) : false;
+      if (!liveQuote || !isLiveSignalEligible({ marketStatus: canonicalRow.marketStatus, hasCanonicalQuote: matchesCanonicalSymbol, feedConnected: liveFeedStatus === "connected", quoteFresh })) return [];
+      const precision = discoveredMarket?.precision ?? 5;
+      const liveRow = applyLiveQuoteToRow(canonicalRow, liveQuote.price, precision);
+      return [{ ...liveRow, priceSource: "LIVE_DERIV" as const, updatedAt: new Date(liveQuote.epoch * 1000).toISOString() }];
+    });
+  }, [availableMarkets, liveFeedStatus, liveQuotes, liveSignalsQuery.data]);
+  useEffect(() => {
+    if (!liveCandidateRows.length) return;
+    const alreadyCompleted = new Set(completedLiveHistory.map((record) => getLiveSignalIdentity(record)));
+    const completed = liveCandidateRows.flatMap((row) => {
+      const outcome = evaluateLiveSignalOutcome(row, Number(row.currentPrice));
+      const identity = getLiveSignalIdentity(row);
+      if (!outcome || alreadyCompleted.has(identity)) return [];
+      return [completedLiveSignalToHistory(row, outcome, row.updatedAt)];
+    });
+    if (!completed.length) return;
+    setCompletedLiveHistory((current) => [...current, ...completed]);
+    completed.forEach((record) => toast.success(`${record.marketName} moved to history`, { description: `${record.outcome} at ${record.closedAt ? new Date(record.closedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "live price"} · ${record.resultR && record.resultR > 0 ? "+" : ""}${record.resultR}R` }));
+  }, [completedLiveHistory, liveCandidateRows]);
   const liveSignals = useMemo(() => {
     if (!liveSignalsQuery.data) return undefined;
+    const completedIds = new Set(completedLiveHistory.map((record) => getLiveSignalIdentity(record)));
     return {
       ...liveSignalsQuery.data,
       demoMode: liveFeedStatus !== "connected",
       sourceStatus: liveFeedStatus === "connected" ? "LIVE_READY" as const : "DEMO_DATA" as const,
-      rows: liveSignalsQuery.data.rows.flatMap((row) => {
-        const discoveredMarket = availableMarkets.find((market) => market.symbol === row.symbol);
-        const canonicalRow = discoveredMarket ? applyMarketAvailabilityToRow({ ...row, marketName: discoveredMarket.name, group: discoveredMarket.group, derivSymbol: discoveredMarket.derivSymbol }, discoveredMarket.availability) : row;
-        const liveQuote = liveQuotes[row.symbol];
-        const marketIsOpen = discoveredMarket?.availability === "OPEN";
-        const matchesCanonicalSymbol = Boolean(marketIsOpen && discoveredMarket?.derivSymbol && liveQuote?.derivSymbol === discoveredMarket.derivSymbol);
-        const quoteFresh = liveQuote ? isLiveQuoteFresh(liveQuote.epoch) : false;
-        if (!isLiveSignalEligible({ marketStatus: canonicalRow.marketStatus, hasCanonicalQuote: matchesCanonicalSymbol, feedConnected: liveFeedStatus === "connected", quoteFresh })) return [];
-        const precision = discoveredMarket?.precision ?? 5;
-        const liveRow = applyLiveQuoteToRow(canonicalRow, liveQuote.price, precision);
-        return [{ ...liveRow, priceSource: "LIVE_DERIV" as const, updatedAt: new Date(liveQuote.epoch * 1000).toISOString() }];
-      }),
+      rows: liveCandidateRows.filter((row) => !completedIds.has(getLiveSignalIdentity(row))),
     };
-  }, [availableMarkets, liveAtrBySymbol, liveFeedStatus, liveQuotes, liveSignalsQuery.data]);
+  }, [completedLiveHistory, liveCandidateRows, liveFeedStatus, liveSignalsQuery.data]);
+  const historyWithLiveCompletions = useMemo(() => {
+    if (!historyQuery.data || !completedLiveHistory.length) return historyQuery.data;
+    const records = [...historyQuery.data.records, ...completedLiveHistory];
+    const accuracy = calculateSignalAccuracy(records);
+    return { ...historyQuery.data, ...accuracy, records, equityCurve: buildEquityCurve(records), metrics: calculateResearchMetrics(records) };
+  }, [completedLiveHistory, historyQuery.data]);
   const aiSummaryQuery = trpc.market.aiSummary.useQuery(queryInput, { enabled: false, retry: 1 });
   const snapshot = snapshotQuery.data;
   const currentMarket = discoveredCurrentMarket ?? snapshot?.market ?? MARKETS[0];
@@ -549,7 +574,7 @@ export default function Home() {
           </aside>
         </section>
 
-        <SignalHistoryPanel history={historyQuery.data} marketName={currentMarket.name} isLoading={historyQuery.isLoading} hasError={Boolean(historyQuery.error)} onRetry={() => historyQuery.refetch()} />
+        <SignalHistoryPanel history={historyWithLiveCompletions} marketName={currentMarket.name} isLoading={historyQuery.isLoading} hasError={Boolean(historyQuery.error)} onRetry={() => historyQuery.refetch()} />
 
         <footer className="risk-footer"><div className="risk-footer-icon"><ShieldAlert className="h-4 w-4" /></div><div><strong>Risk disclaimer</strong><span>Derivscope is an informational analysis tool, not financial advice. Demo outputs are illustrative and do not guarantee future results. Trading derivatives carries a high level of risk; only trade with funds you can afford to lose.</span></div><span className="footer-badge">Educational use only</span></footer>
       </main>
@@ -564,7 +589,7 @@ function LiveSignalsPanel({ snapshot, isLoading, hasError, onRetry, onSelectMark
   return <section className="panel live-signals-panel">
     <div className="panel-header live-signals-header"><div><div className="panel-kicker"><Activity className="h-3.5 w-3.5" /> Market reads</div><h2>Live price context</h2><p>Research signals ranked by strength, paired with exact Deriv quotes when available.</p></div><div className="live-header-actions"><button className={`browser-alert-button ${browserPermission === "granted" ? "enabled" : ""}`} onClick={onEnableBrowserAlerts}><Bell className="h-3.5 w-3.5" />{browserPermission === "granted" ? "Browser alerts on" : browserPermission === "denied" ? "Allow in settings" : "Enable browser alerts"}</button><div className="live-status"><span className="status-dot green" />{snapshot?.sourceStatus === "DEMO_DATA" ? "Demo feed" : "Live ready"}</div></div></div>
     <div className="live-filter-bar" role="group" aria-label="Filter live signals by contract type"><span className="live-filter-label">Contract type</span><div className="live-filter-tabs">{(["ALL", "BUY", "SELL"] as LiveContractFilter[]).map((filter) => <button type="button" key={filter} className={contractFilter === filter ? "selected" : ""} onClick={() => onContractFilterChange(filter)} aria-pressed={contractFilter === filter}>{filter === "ALL" ? "All" : filter}</button>)}</div><span className="live-filter-count">{filteredRows.length} {filteredRows.length === 1 ? "signal" : "signals"}</span><span className={`live-filter-badge ${activeFilterCount > 0 ? "active" : ""}`} aria-live="polite" aria-label={getLiveSignalFilterBadgeText(contractFilter)}><strong>{activeFilterCount}</strong>{activeFilterCount === 1 ? " active filter" : " active filters"}</span><button type="button" className="live-clear-filters" onClick={() => onContractFilterChange("ALL")} disabled={activeFilterCount === 0} aria-label="Clear active Live Signals filters">Clear filters</button></div>
-    {isLoading ? <div className="history-loading">Refreshing current signal board…</div> : hasError ? <div className="history-state"><CircleHelp className="h-4 w-4" /><div><strong>Signal board is temporarily unavailable.</strong><span>Try refreshing the current market reads.</span></div><button onClick={onRetry}>Retry</button></div> : snapshot?.rows.length ? <><div className="live-signals-disclosure"><Zap className="h-3.5 w-3.5" /> {snapshot.demoMode && snapshot.sourceStatus !== "LIVE_READY" ? "No live signals are shown until the Deriv stream connects and returns fresh quotes." : "Only open markets with fresh canonical Deriv quotes are shown; analysis levels remain informational and no trade execution is connected."}</div><div className="live-signals-table" role="table" aria-label="Current market signals"><div className="live-signal-row live-signal-head" role="row"><span>Market</span><span>Live</span><span>Bias</span><span>Contract</span><span>Entry</span><span>TP</span><span>SL</span><span>Strength</span><span>Frame</span><span>Status</span><span>Alert</span></div>{filteredRows.map((row) => <div className="live-signal-row" role="row" key={row.symbol}><button className="live-market live-market-button" onClick={() => onSelectMarket(row.symbol)}><strong>{row.marketName}</strong><small>{row.group} · {row.derivSymbol ?? row.symbol}</small></button><span className={`live-quote ${row.priceSource === "LIVE_DERIV" ? "live-quote-live" : ""}`}><strong>{row.currentPrice}</strong><small>{row.priceSource === "LIVE_DERIV" ? `Live Deriv · ${new Date(row.updatedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" })}` : "Research snapshot"}</small></span><span className={row.direction === "LONG" ? "long-text" : row.direction === "SHORT" ? "short-text" : "muted-text"}>{row.direction}</span><span className={row.contractType === "BUY" ? "long-text" : row.contractType === "SELL" ? "short-text" : "muted-text"}>{row.contractType}</span><span>{row.entry}</span><span className="target-text">{row.takeProfit}</span><span className="risk-text">{row.stopLoss}</span><span className="live-strength"><i style={{ width: `${row.strength}%` }} /><b>{row.strength}%</b></span><span>{row.timeframe}</span><span className={`live-status-tag ${row.marketStatus === "OPEN" && row.status === "ACTIVE" ? "active" : "waiting"}`}>{row.marketStatus === "CLOSED" ? "CLOSED" : row.marketStatus === "SUSPENDED" ? "SUSPENDED" : row.marketStatus === "UNKNOWN" ? "STATUS UNKNOWN" : row.status}</span><button type="button" disabled={row.marketStatus !== "OPEN"} className={`live-alert-toggle ${armedAlerts.some((alert) => alert.symbol === row.symbol && alert.enabled) ? "armed" : ""}`} onClick={() => onToggleAlert(row)} aria-pressed={armedAlerts.some((alert) => alert.symbol === row.symbol && alert.enabled)} aria-label={`${armedAlerts.some((alert) => alert.symbol === row.symbol && alert.enabled) ? "Disable" : "Enable"} entry alert for ${row.marketName}`}><Bell className="h-3 w-3" />{armedAlerts.some((alert) => alert.symbol === row.symbol && alert.enabled) ? "Armed" : "Alert"}</button></div>)}</div>{filteredRows.length ? null : <div className="live-filter-empty"><Activity className="h-4 w-4" /><div><strong>No {contractFilter === "ALL" ? "" : contractFilter + " "}contract signals right now.</strong><span>Switch the contract filter to see the full live signal board.</span></div><button type="button" onClick={() => onContractFilterChange("ALL")}>Show all</button></div>}<div className="live-signals-footer"><span>Only OPEN markets can be treated as active; closed or suspended rows remain research context.</span><span>Last board update: {new Date(snapshot.generatedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</span><span>Click a market name to open its full analysis</span></div></> : <div className="history-state"><Activity className="h-4 w-4" /><div><strong>No verified live signals available.</strong><span>Closed, suspended, stale, or quote-unavailable markets are hidden until a fresh Deriv quote is available.</span></div></div>}
+    {isLoading ? <div className="history-loading">Refreshing current signal board…</div> : hasError ? <div className="history-state"><CircleHelp className="h-4 w-4" /><div><strong>Signal board is temporarily unavailable.</strong><span>Try refreshing the current market reads.</span></div><button onClick={onRetry}>Retry</button></div> : snapshot?.rows.length ? <><div className="live-signals-disclosure"><Zap className="h-3.5 w-3.5" /> {snapshot.demoMode && snapshot.sourceStatus !== "LIVE_READY" ? "No live signals are shown until the Deriv stream connects and returns fresh quotes." : "Only open markets with fresh canonical Deriv quotes are shown; analysis levels remain informational and no trade execution is connected."}</div><div className="live-signals-table" role="table" aria-label="Current market signals"><div className="live-signal-row live-signal-head" role="row"><span>Market</span><span>Live</span><span>Bias</span><span>Contract</span><span>Entry</span><span>TP</span><span>SL</span><span>Strength</span><span>Frame</span><span>Status</span><span>Alert</span></div>{filteredRows.map((row) => <div className="live-signal-row" role="row" key={row.symbol}><button className="live-market live-market-button" onClick={() => onSelectMarket(row.symbol)}><strong>{row.marketName}</strong><small>{row.group} · {row.derivSymbol ?? row.symbol}</small></button><span className={`live-quote ${row.priceSource === "LIVE_DERIV" ? "live-quote-live" : ""}`}><strong>{row.currentPrice}</strong><small>{row.priceSource === "LIVE_DERIV" ? `Live Deriv · ${new Date(row.updatedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" })}` : "Research snapshot"}</small></span><span className={row.direction === "LONG" ? "long-text" : row.direction === "SHORT" ? "short-text" : "muted-text"}>{row.direction}</span><span className={row.contractType === "BUY" ? "long-text" : row.contractType === "SELL" ? "short-text" : "muted-text"}>{row.contractType}</span><span>{row.entry}</span><span className="target-text">{row.takeProfit}</span><span className="risk-text">{row.stopLoss}</span><span className="live-strength"><i style={{ width: `${row.strength}%` }} /><b>{row.strength}%</b></span><span>{row.timeframe}</span><span className={`live-status-tag ${row.marketStatus === "OPEN" && row.status === "ACTIVE" ? "active" : "waiting"}`}>{row.marketStatus === "CLOSED" ? "CLOSED" : row.marketStatus === "SUSPENDED" ? "SUSPENDED" : row.marketStatus === "UNKNOWN" ? "STATUS UNKNOWN" : row.status}</span><button type="button" disabled={row.marketStatus !== "OPEN"} className={`live-alert-toggle ${armedAlerts.some((alert) => alert.symbol === row.symbol && alert.enabled) ? "armed" : ""}`} onClick={() => onToggleAlert(row)} aria-pressed={armedAlerts.some((alert) => alert.symbol === row.symbol && alert.enabled)} aria-label={`${armedAlerts.some((alert) => alert.symbol === row.symbol && alert.enabled) ? "Disable" : "Enable"} entry alert for ${row.marketName}`}><Bell className="h-3 w-3" />{armedAlerts.some((alert) => alert.symbol === row.symbol && alert.enabled) ? "Armed" : "Alert"}</button></div>)}</div>{filteredRows.length ? null : <div className="live-filter-empty"><Activity className="h-4 w-4" /><div><strong>No {contractFilter === "ALL" ? "" : contractFilter + " "}contract signals right now.</strong><span>Switch the contract filter to see the full live signal board.</span></div><button type="button" onClick={() => onContractFilterChange("ALL")}>Show all</button></div>}<div className="live-signals-footer"><span>Only OPEN markets can be treated as active; closed or suspended rows remain research context.</span><span>Completed TP/SL signals move to Past Signal Review.</span><span>Last board update: {new Date(snapshot.generatedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</span><span>Click a market name to open its full analysis</span></div></> : <div className="history-state"><Activity className="h-4 w-4" /><div><strong>No verified live signals available.</strong><span>Closed, suspended, stale, or quote-unavailable markets are hidden until a fresh Deriv quote is available.</span></div></div>}
   </section>;
 }
 

@@ -1,6 +1,7 @@
 import { calculateDynamicSignalLevels } from "./marketAnalysis";
 import type { SignalContractType } from "./marketAnalysis";
 import type { DerivMarketAvailability } from "./derivDiscovery";
+import type { HistoricalSignal, SignalOutcome } from "./signalHistory";
 
 export type LiveSignalStatus = "ACTIVE" | "WAIT";
 export type LiveContractFilter = "ALL" | "BUY" | "SELL";
@@ -53,6 +54,29 @@ export function applyLiveLevelsToRow(row: LiveSignalRow, livePrice: number, prec
   const levels = calculateDynamicSignalLevels(livePrice, precision, row.direction, riskDistance);
   if (!levels) return row;
   return { ...row, currentPrice: levels.entry, entry: levels.entry, takeProfit: levels.takeProfit, stopLoss: levels.stopLoss };
+}
+
+export function getLiveSignalIdentity(row: Pick<LiveSignalRow, "symbol" | "direction" | "entry" | "takeProfit" | "stopLoss">) {
+  return [row.symbol, row.direction, row.entry, row.takeProfit, row.stopLoss].join("|");
+}
+
+export function evaluateLiveSignalOutcome(row: LiveSignalRow, livePrice: number): Exclude<SignalOutcome, "Open"> | null {
+  if (!Number.isFinite(livePrice) || livePrice <= 0 || row.direction === "WAIT") return null;
+  const takeProfit = Number(row.takeProfit);
+  const stopLoss = Number(row.stopLoss);
+  if (!Number.isFinite(takeProfit) || !Number.isFinite(stopLoss)) return null;
+  if (row.direction === "LONG") {
+    if (livePrice >= takeProfit) return "TP hit";
+    if (livePrice <= stopLoss) return "SL hit";
+  } else {
+    if (livePrice <= takeProfit) return "TP hit";
+    if (livePrice >= stopLoss) return "SL hit";
+  }
+  return null;
+}
+
+export function completedLiveSignalToHistory(row: LiveSignalRow, outcome: Exclude<SignalOutcome, "Open">, closedAt: string): HistoricalSignal {
+  return { id: `live-${getLiveSignalIdentity(row)}-${closedAt}`, symbol: row.symbol, marketName: row.marketName, timeframe: row.timeframe, closedAt, direction: row.direction as "LONG" | "SHORT", contractType: row.contractType, entry: row.entry, takeProfit: row.takeProfit, stopLoss: row.stopLoss, strength: row.strength, outcome, resultR: outcome === "TP hit" ? 1 : -1, condition: row.strength >= 75 ? "Trending" : "Ranging" };
 }
 
 export function sortLiveSignals(rows: LiveSignalRow[]) {

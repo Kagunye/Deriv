@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildLiveSignals } from "./liveSignals";
-import { applyLiveLevelsToRow, applyLiveQuoteToRow, applyMarketAvailabilityToRow, countActiveLiveSignalFilters, filterLiveSignals, getLiveSignalFilterBadgeText, isLiveQuoteFresh, isLiveSignalEligible, sortLiveSignals } from "../shared/liveSignals";
+import { applyLiveLevelsToRow, applyLiveQuoteToRow, applyMarketAvailabilityToRow, completedLiveSignalToHistory, countActiveLiveSignalFilters, evaluateLiveSignalOutcome, filterLiveSignals, getLiveSignalFilterBadgeText, getLiveSignalIdentity, isLiveQuoteFresh, isLiveSignalEligible, sortLiveSignals } from "../shared/liveSignals";
 
 describe("live signals", () => {
   it("aggregates current signals across supported markets in demo mode", () => {
@@ -74,6 +74,26 @@ describe("live signals", () => {
       expect(guarded.marketStatus).toBe(status);
     }
     expect(applyMarketAvailabilityToRow({ ...row, status: "ACTIVE" }, "OPEN").status).toBe("ACTIVE");
+  });
+
+  it("moves a long signal to history at TP and keeps completion identity stable", () => {
+    const row = { ...buildLiveSignals().rows.find((candidate) => candidate.direction === "LONG")!, entry: "100.00", takeProfit: "110.00", stopLoss: "95.00", symbol: "TEST-LONG", marketName: "Test Long", currentPrice: "110.00" };
+    expect(evaluateLiveSignalOutcome(row, 110)).toBe("TP hit");
+    expect(evaluateLiveSignalOutcome(row, 94)).toBe("SL hit");
+    expect(evaluateLiveSignalOutcome(row, 105)).toBe(null);
+    const history = completedLiveSignalToHistory(row, "TP hit", "2026-08-29T12:00:00.000Z");
+    expect(history.outcome).toBe("TP hit");
+    expect(history.resultR).toBe(1);
+    expect(history.marketName).toBe("Test Long");
+    expect(getLiveSignalIdentity(row)).toBe(getLiveSignalIdentity(history));
+  });
+
+  it("detects a short signal reaching SL and records a loss", () => {
+    const row = { ...buildLiveSignals().rows.find((candidate) => candidate.direction === "SHORT")!, entry: "100.00", takeProfit: "90.00", stopLoss: "105.00", symbol: "TEST-SHORT", marketName: "Test Short", currentPrice: "105.00" };
+    expect(evaluateLiveSignalOutcome(row, 105)).toBe("SL hit");
+    const history = completedLiveSignalToHistory(row, "SL hit", "2026-08-29T12:00:00.000Z");
+    expect(history.resultR).toBe(-1);
+    expect(history.direction).toBe("SHORT");
   });
 
   it("keeps research levels stable while refreshing only the live quote", () => {

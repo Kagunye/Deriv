@@ -211,3 +211,6 @@
 
 - [x] Show the historical signal market name and canonical Deriv symbol prominently in Past Signal Review without changing outcomes or R metrics.
 - [x] Add regression coverage and verify market context on mobile/desktop with tests, TypeScript, build, and checkpoint.
+
+- [x] Move a live signal to Signal History when its live price reaches TP or SL, with the correct outcome, close time, and R result.
+- [x] Remove completed live signals from the active board and add regression coverage for one-time completion behavior.
