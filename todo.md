@@ -191,3 +191,8 @@
 
 - [x] Verify the condition-aware Signal History breakdown on desktop after the final UI change and record the result.
 - [x] Save a new checkpoint after condition-aware Signal History metrics are desktop/mobile verified.
+
+- [x] Keep Live Signals Entry, TP, and SL values constant across live quote refreshes while live price and timestamp remain current.
+- [x] Add regression coverage and verify the stable-level table on mobile and desktop with tests, TypeScript, production build, and checkpoint.
+
+- [x] Save a checkpoint for the stable Live Signals Entry/TP/SL update after verified mobile/desktop previews and passing validation.

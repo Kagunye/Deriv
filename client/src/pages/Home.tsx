@@ -58,7 +58,7 @@ import type { AiMarketSummary } from "../../../shared/aiSummary";
 import { getSignalHistoryViewState } from "../../../shared/signalHistory";
 import { calculatePositionSize } from "../../../shared/riskManagement";
 import type { SignalHistory } from "../../../shared/signalHistory";
-import { applyLiveLevelsToRow, countActiveLiveSignalFilters, filterLiveSignals, getLiveSignalFilterBadgeText } from "../../../shared/liveSignals";
+import { applyLiveQuoteToRow, countActiveLiveSignalFilters, filterLiveSignals, getLiveSignalFilterBadgeText } from "../../../shared/liveSignals";
 import type { LiveContractFilter, LiveSignalsSnapshot, LiveSignalRow } from "../../../shared/liveSignals";
 import { evaluateBrowserAlerts, LIVE_ALERTS_STORAGE_KEY, normalizeBrowserPermission, parseBrowserAlerts, serializeBrowserAlerts, upsertBrowserAlert } from "../../../shared/browserAlerts";
 import type { BrowserAlert, BrowserPermission } from "../../../shared/browserAlerts";
@@ -170,7 +170,7 @@ export default function Home() {
         const matchesCanonicalSymbol = Boolean(discoveredMarket?.derivSymbol && liveQuote?.derivSymbol === discoveredMarket.derivSymbol);
         if (!liveQuote || !matchesCanonicalSymbol) return { ...canonicalRow, priceSource: "DEMO_FALLBACK" as const };
         const precision = discoveredMarket?.precision ?? 5;
-        const liveRow = applyLiveLevelsToRow(canonicalRow, liveQuote.price, precision, liveAtrBySymbol[row.symbol]);
+        const liveRow = applyLiveQuoteToRow(canonicalRow, liveQuote.price, precision);
         return { ...liveRow, priceSource: "LIVE_DERIV" as const, updatedAt: new Date(liveQuote.epoch * 1000).toISOString() };
       }),
     };

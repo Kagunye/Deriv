@@ -29,6 +29,11 @@ export type LiveSignalsSnapshot = {
   rows: LiveSignalRow[];
 };
 
+export function applyLiveQuoteToRow(row: LiveSignalRow, livePrice: number, precision: number): LiveSignalRow {
+  if (!Number.isFinite(livePrice) || livePrice <= 0) return row;
+  return { ...row, currentPrice: livePrice.toFixed(Math.max(0, Math.min(Math.floor(precision), 8))) };
+}
+
 export function applyLiveLevelsToRow(row: LiveSignalRow, livePrice: number, precision: number, riskDistance?: number): LiveSignalRow {
   const levels = calculateDynamicSignalLevels(livePrice, precision, row.direction, riskDistance);
   if (!levels) return row;

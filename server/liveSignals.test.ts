@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildLiveSignals } from "./liveSignals";
-import { applyLiveLevelsToRow, countActiveLiveSignalFilters, filterLiveSignals, getLiveSignalFilterBadgeText, sortLiveSignals } from "../shared/liveSignals";
+import { applyLiveLevelsToRow, applyLiveQuoteToRow, countActiveLiveSignalFilters, filterLiveSignals, getLiveSignalFilterBadgeText, sortLiveSignals } from "../shared/liveSignals";
 
 describe("live signals", () => {
   it("aggregates current signals across supported markets in demo mode", () => {
@@ -52,6 +52,17 @@ describe("live signals", () => {
     const fallbackRow = applyLiveLevelsToRow(row, 5000, 2);
     expect(fallbackRow.takeProfit).toBe("5031.50");
     expect(fallbackRow.stopLoss).toBe("4985.00");
+  });
+
+  it("keeps research levels stable while refreshing only the live quote", () => {
+    const row = buildLiveSignals().rows[0];
+    expect(row).toBeDefined();
+    if (!row) return;
+    const refreshed = applyLiveQuoteToRow(row, 5000, 2);
+    expect(refreshed.currentPrice).toBe("5000.00");
+    expect(refreshed.entry).toBe(row.entry);
+    expect(refreshed.takeProfit).toBe(row.takeProfit);
+    expect(refreshed.stopLoss).toBe(row.stopLoss);
   });
 
   it("keeps the original row when the live price is invalid", () => {
