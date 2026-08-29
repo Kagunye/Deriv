@@ -179,9 +179,15 @@
 - [x] Verify the repaired Signal History table and equity curve on a desktop viewport and record the result.
 - [x] Save a checkpoint after the Signal History fix once desktop and mobile verification are complete.
 
-- [ ] Reposition the product as a Research & Analysis Workspace and clearly separate live market data from demo/backtested research signals.
-- [ ] Replace misleading or broken timestamp/source copy with accurate live-tick timestamps and honest fallback labeling.
-- [ ] Add transparent signal reasoning covering trend, momentum, volatility, and structure rather than only directional output.
-- [ ] Add drawdown, loss-streak, and condition-aware research metrics where the current demo history supports them.
-- [ ] Add a position-size calculator based on account balance, risk percentage, and stop-loss distance, with educational risk disclosures.
-- [ ] Validate the new contracts/calculations and responsive UI with tests, TypeScript, production build, and checkpoint.
+- [x] Reposition the product as a Research & Analysis Workspace and clearly separate live market data from demo/backtested research signals.
+- [x] Replace misleading or broken timestamp/source copy with accurate live-tick timestamps and honest fallback labeling.
+- [x] Add transparent signal reasoning covering trend, momentum, volatility, and structure rather than only directional output.
+- [x] Add drawdown, loss-streak, and condition-aware research metrics where the current demo history supports them.
+- [x] Add a position-size calculator based on account balance, risk percentage, and stop-loss distance, with educational risk disclosures.
+- [x] Validate the new contracts/calculations and responsive UI with tests, TypeScript, production build, and checkpoint.
+
+- [x] Add condition-aware research metrics to Signal History by segmenting demo records into transparent trending and ranging samples.
+- [x] Add regression tests and verify the condition-aware metrics in the responsive history UI before checkpointing.
+
+- [x] Verify the condition-aware Signal History breakdown on desktop after the final UI change and record the result.
+- [x] Save a new checkpoint after condition-aware Signal History metrics are desktop/mobile verified.

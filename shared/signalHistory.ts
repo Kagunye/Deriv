@@ -16,6 +16,7 @@ export type HistoricalSignal = {
   strength: number;
   outcome: SignalOutcome;
   resultR: number | null;
+  condition: "Trending" | "Ranging";
 };
 
 export type EquityPoint = {
@@ -27,6 +28,15 @@ export type EquityPoint = {
 
 export type SignalHistoryViewState = "loading" | "error" | "empty" | "ready";
 
+export type ConditionResearchMetric = { condition: "Trending" | "Ranging"; closed: number; wins: number; losses: number; winRate: number; resultR: number };
+export type SignalHistoryMetrics = {
+  maxDrawdownR: number;
+  maxLossStreak: number;
+  closedWinRate: number;
+  regimeNote: string;
+  byCondition: ConditionResearchMetric[];
+};
+
 export type SignalHistory = {
   demoMode: true;
   symbol: string;
@@ -37,6 +47,7 @@ export type SignalHistory = {
   total: number;
   records: HistoricalSignal[];
   equityCurve: EquityPoint[];
+  metrics: SignalHistoryMetrics;
 };
 
 export function getSignalHistoryViewState({ isLoading, hasError, history }: { isLoading: boolean; hasError: boolean; history?: SignalHistory }): SignalHistoryViewState {
@@ -59,6 +70,30 @@ export function buildEquityCurve(records: HistoricalSignal[]): EquityPoint[] {
         resultR: record.resultR,
       };
     });
+}
+
+export function calculateResearchMetrics(records: HistoricalSignal[]): SignalHistoryMetrics {
+  let equity = 0;
+  let peak = 0;
+  let maxDrawdownR = 0;
+  let lossStreak = 0;
+  let maxLossStreak = 0;
+  for (const record of [...records].sort((a, b) => a.closedAt.localeCompare(b.closedAt))) {
+    if (record.resultR === null) continue;
+    equity = Math.round((equity + record.resultR) * 100) / 100;
+    peak = Math.max(peak, equity);
+    maxDrawdownR = Math.max(maxDrawdownR, Math.round((peak - equity) * 100) / 100);
+    lossStreak = record.resultR < 0 ? lossStreak + 1 : 0;
+    maxLossStreak = Math.max(maxLossStreak, lossStreak);
+  }
+  const closed = records.filter((record) => record.resultR !== null);
+  const wins = closed.filter((record) => (record.resultR ?? 0) > 0).length;
+  const byCondition = (["Trending", "Ranging"] as const).map((condition) => {
+    const segment = records.filter((record) => record.condition === condition && record.resultR !== null);
+    const segmentWins = segment.filter((record) => (record.resultR ?? 0) > 0).length;
+    return { condition, closed: segment.length, wins: segmentWins, losses: segment.length - segmentWins, winRate: segment.length ? Math.round((segmentWins / segment.length) * 100) : 0, resultR: Math.round(segment.reduce((sum, record) => sum + (record.resultR ?? 0), 0) * 100) / 100 };
+  });
+  return { maxDrawdownR, maxLossStreak, closedWinRate: closed.length ? Math.round((wins / closed.length) * 100) : 0, regimeNote: "Demo sample; condition labels are not live-validated.", byCondition };
 }
 
 export function calculateSignalAccuracy(records: HistoricalSignal[]) {

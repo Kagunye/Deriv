@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildSignalHistory } from "./signalHistory";
-import { buildEquityCurve, calculateSignalAccuracy, getSignalHistoryViewState } from "../shared/signalHistory";
+import { buildEquityCurve, calculateResearchMetrics, calculateSignalAccuracy, getSignalHistoryViewState } from "../shared/signalHistory";
 import { appRouter } from "./routers";
 import type { TrpcContext } from "./_core/context";
 
@@ -26,6 +26,14 @@ describe("signal history", () => {
     expect(history.symbol).toBe("deriv:cryBTCUSD");
     expect(history.records[0]?.marketName).toBe("Bitcoin / US Dollar");
     expect(history.records[0]?.entry).not.toContain("4821");
+  });
+
+  it("segments closed performance by transparent market condition labels", () => {
+    const records = buildSignalHistory("EURUSD").records;
+    const metrics = calculateResearchMetrics(records);
+    expect(metrics.byCondition.map((metric) => metric.condition)).toEqual(["Trending", "Ranging"]);
+    expect(metrics.byCondition.every((metric) => metric.closed >= 0 && metric.winRate >= 0 && metric.winRate <= 100)).toBe(true);
+    expect(metrics.regimeNote).toContain("not live-validated");
   });
 
   it("keeps accuracy based only on closed signals", () => {

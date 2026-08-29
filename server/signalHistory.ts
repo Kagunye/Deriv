@@ -1,6 +1,6 @@
 import { contractTypeForDirection, findMarket } from "../shared/marketAnalysis";
 import type { MarketDefinition } from "../shared/marketAnalysis";
-import { buildEquityCurve, calculateSignalAccuracy, HistoricalSignal, SignalHistory } from "../shared/signalHistory";
+import { buildEquityCurve, calculateResearchMetrics, calculateSignalAccuracy, HistoricalSignal, SignalHistory } from "../shared/signalHistory";
 
 export function buildSignalHistory(symbol: string, marketOverride?: MarketDefinition): SignalHistory {
   const market = marketOverride?.symbol === symbol ? marketOverride : findMarket(symbol);
@@ -32,8 +32,9 @@ export function buildSignalHistory(symbol: string, marketOverride?: MarketDefini
       strength: strengths[index],
       outcome,
       resultR,
+      condition: index % 3 === 0 ? "Ranging" : "Trending",
     } satisfies HistoricalSignal;
   });
 
-  return { demoMode: true, symbol: market.symbol, ...calculateSignalAccuracy(records), records, equityCurve: buildEquityCurve(records) };
+  return { demoMode: true, symbol: market.symbol, ...calculateSignalAccuracy(records), records, equityCurve: buildEquityCurve(records), metrics: calculateResearchMetrics(records) };
 }
