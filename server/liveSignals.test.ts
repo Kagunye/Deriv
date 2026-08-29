@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildLiveSignals } from "./liveSignals";
-import { applyLiveLevelsToRow, applyLiveQuoteToRow, countActiveLiveSignalFilters, filterLiveSignals, getLiveSignalFilterBadgeText, sortLiveSignals } from "../shared/liveSignals";
+import { applyLiveLevelsToRow, applyLiveQuoteToRow, applyMarketAvailabilityToRow, countActiveLiveSignalFilters, filterLiveSignals, getLiveSignalFilterBadgeText, sortLiveSignals } from "../shared/liveSignals";
 
 describe("live signals", () => {
   it("aggregates current signals across supported markets in demo mode", () => {
@@ -52,6 +52,18 @@ describe("live signals", () => {
     const fallbackRow = applyLiveLevelsToRow(row, 5000, 2);
     expect(fallbackRow.takeProfit).toBe("5031.50");
     expect(fallbackRow.stopLoss).toBe("4985.00");
+  });
+
+  it("downgrades closed, suspended, and unknown markets from active signals", () => {
+    const row = buildLiveSignals().rows[0];
+    expect(row).toBeDefined();
+    if (!row) return;
+    for (const status of ["CLOSED", "SUSPENDED", "UNKNOWN"] as const) {
+      const guarded = applyMarketAvailabilityToRow({ ...row, status: "ACTIVE" }, status);
+      expect(guarded.status).toBe("WAIT");
+      expect(guarded.marketStatus).toBe(status);
+    }
+    expect(applyMarketAvailabilityToRow({ ...row, status: "ACTIVE" }, "OPEN").status).toBe("ACTIVE");
   });
 
   it("keeps research levels stable while refreshing only the live quote", () => {

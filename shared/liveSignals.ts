@@ -1,5 +1,6 @@
 import { calculateDynamicSignalLevels } from "./marketAnalysis";
 import type { SignalContractType } from "./marketAnalysis";
+import type { DerivMarketAvailability } from "./derivDiscovery";
 
 export type LiveSignalStatus = "ACTIVE" | "WAIT";
 export type LiveContractFilter = "ALL" | "BUY" | "SELL";
@@ -20,6 +21,7 @@ export type LiveSignalRow = {
   updatedAt: string;
   derivSymbol?: string;
   priceSource?: "LIVE_DERIV" | "DEMO_FALLBACK";
+  marketStatus?: DerivMarketAvailability;
 };
 
 export type LiveSignalsSnapshot = {
@@ -28,6 +30,10 @@ export type LiveSignalsSnapshot = {
   generatedAt: string;
   rows: LiveSignalRow[];
 };
+
+export function applyMarketAvailabilityToRow(row: LiveSignalRow, marketStatus: DerivMarketAvailability): LiveSignalRow {
+  return { ...row, marketStatus, status: marketStatus === "OPEN" ? row.status : "WAIT" };
+}
 
 export function applyLiveQuoteToRow(row: LiveSignalRow, livePrice: number, precision: number): LiveSignalRow {
   if (!Number.isFinite(livePrice) || livePrice <= 0) return row;

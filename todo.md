@@ -196,3 +196,8 @@
 - [x] Add regression coverage and verify the stable-level table on mobile and desktop with tests, TypeScript, production build, and checkpoint.
 
 - [x] Save a checkpoint for the stable Live Signals Entry/TP/SL update after verified mobile/desktop previews and passing validation.
+
+- [x] Add canonical Deriv market-status metadata and prevent closed, suspended, or unavailable markets from being shown as active Live Signals.
+- [x] Preserve visible research rows with honest non-tradable status, add regression coverage, and verify mobile/desktop UI, tests, TypeScript, build, and checkpoint.
+
+- [x] Save a checkpoint for the closed-market Live Signals fix after the final status regression coverage and responsive verification.

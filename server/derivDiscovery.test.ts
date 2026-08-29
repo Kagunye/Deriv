@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { filterAndSortDiscoveredMarkets, fallbackDiscoveredMarkets, getDerivChartsInterval, getDerivChartsUrl, normalizeActiveSymbols, normalizeAllActiveSymbols, resolveDiscoveredMarketPrice } from "../shared/derivDiscovery";
+import { filterAndSortDiscoveredMarkets, fallbackDiscoveredMarkets, getDerivChartsInterval, getDerivChartsUrl, getDerivMarketAvailability, normalizeActiveSymbols, normalizeAllActiveSymbols, resolveDiscoveredMarketPrice } from "../shared/derivDiscovery";
 import { parseDerivActiveSymbolsMessage } from "../client/src/lib/derivStream";
 import { MARKETS } from "../shared/marketAnalysis";
 
@@ -44,6 +44,13 @@ describe("Deriv active-symbol discovery", () => {
     expect(normalized.source).toBe("FALLBACK_CATALOG");
     expect(normalized.markets).toHaveLength(MARKETS.length);
     expect(normalized.markets[0]?.derivSymbol).toBe("R_75");
+  });
+
+  it("maps Deriv exchange and suspension fields to safe market availability states", () => {
+    expect(getDerivMarketAvailability({ exchange_is_open: 1, is_trading_suspended: 0 })).toBe("OPEN");
+    expect(getDerivMarketAvailability({ exchange_is_open: 0, is_trading_suspended: 0 })).toBe("CLOSED");
+    expect(getDerivMarketAvailability({ exchange_is_open: 1, is_trading_suspended: 1 })).toBe("SUSPENDED");
+    expect(getDerivMarketAvailability({})).toBe("UNKNOWN");
   });
 
   it("resolves a discovered live price only through the internal key and exact canonical Deriv symbol", () => {

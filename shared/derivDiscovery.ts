@@ -13,10 +13,15 @@ export type DerivActiveSymbol = {
   subgroup?: string;
   pip?: number;
   pip_size?: number;
+  exchange_is_open?: number | boolean;
+  is_trading_suspended?: number | boolean;
 };
+
+export type DerivMarketAvailability = "OPEN" | "CLOSED" | "SUSPENDED" | "UNKNOWN";
 
 export type DiscoveredMarket = MarketDefinition & {
   derivSymbol: string;
+  availability: DerivMarketAvailability;
 };
 
 export type DiscoveredMarkets = {
@@ -55,11 +60,18 @@ export function normalizeActiveSymbols(activeSymbols: DerivActiveSymbol[], fallb
     const best = rankedMatches[0];
     if (!best || best.score < 60 || rankedMatches[1]?.score === best.score) return [];
     usedDerivSymbols.add(best.derivSymbol);
-    return [{ ...market, name: best.item.underlying_symbol_name || best.item.display_name || market.name, quote: best.derivSymbol, precision: decimalPlaces(best.item.pip_size ?? best.item.pip, market.precision), derivSymbol: best.derivSymbol }];
+    return [{ ...market, name: best.item.underlying_symbol_name || best.item.display_name || market.name, quote: best.derivSymbol, precision: decimalPlaces(best.item.pip_size ?? best.item.pip, market.precision), derivSymbol: best.derivSymbol, availability: getDerivMarketAvailability(best.item) }];
   });
 
-  if (!discovered.length) return { markets: fallback.map((market) => ({ ...market, derivSymbol: DERIV_STREAM_SYMBOLS[market.symbol] ?? market.symbol })), source: "FALLBACK_CATALOG" };
+  if (!discovered.length) return { markets: fallback.map((market) => ({ ...market, derivSymbol: DERIV_STREAM_SYMBOLS[market.symbol] ?? market.symbol, availability: "UNKNOWN" as const })), source: "FALLBACK_CATALOG" };
   return { markets: discovered, source: "DERIV_ACTIVE_SYMBOLS" };
+}
+
+export function getDerivMarketAvailability(item: DerivActiveSymbol): DerivMarketAvailability {
+  if (item.is_trading_suspended === 1 || item.is_trading_suspended === true) return "SUSPENDED";
+  if (item.exchange_is_open === 0 || item.exchange_is_open === false) return "CLOSED";
+  if (item.exchange_is_open === 1 || item.exchange_is_open === true) return "OPEN";
+  return "UNKNOWN";
 }
 
 function activeSymbolOf(item: DerivActiveSymbol) {
@@ -101,13 +113,13 @@ export function normalizeAllActiveSymbols(activeSymbols: DerivActiveSymbol[], fa
     const name = item.underlying_symbol_name || item.display_name || derivSymbol;
     const group = categoryForActiveSymbol(item);
     const precision = decimalPlaces(item.pip_size ?? item.pip, 5);
-    markets.push({ symbol: `deriv:${derivSymbol}`, name, group, quote: derivSymbol, price: 0, change: 0, precision, accent: accentForCategory(group, index), derivSymbol });
+    markets.push({ symbol: `deriv:${derivSymbol}`, name, group, quote: derivSymbol, price: 0, change: 0, precision, accent: accentForCategory(group, index), derivSymbol, availability: getDerivMarketAvailability(item) });
   });
   return markets.length ? { markets, source: "DERIV_ACTIVE_SYMBOLS" } : fallbackDiscoveredMarkets(fallback);
 }
 
 export function fallbackDiscoveredMarkets(fallback: MarketDefinition[] = MARKETS): DiscoveredMarkets {
-  return { markets: fallback.map((market) => ({ ...market, derivSymbol: DERIV_STREAM_SYMBOLS[market.symbol] ?? market.symbol })), source: "FALLBACK_CATALOG" };
+  return { markets: fallback.map((market) => ({ ...market, derivSymbol: DERIV_STREAM_SYMBOLS[market.symbol] ?? market.symbol, availability: "UNKNOWN" as const })), source: "FALLBACK_CATALOG" };
 }
 
 export function resolveMatchingDiscoveredQuote(market: DiscoveredMarket, liveQuotes: Record<string, DiscoveredLiveQuote> = {}) {
