@@ -226,3 +226,6 @@
 
 - [x] Show Actionable Context only for an eligible fresh Live Deriv signal; otherwise show a research-state fallback without actionable trade levels.
 - [x] Add live-only gating regression coverage and verify desktop/mobile UI, TypeScript, build, and checkpoint.
+
+- [x] Rename the live market context section to Live Signals Table and align its copy with strict live-only signal behavior.
+- [x] Verify the renamed section on desktop/mobile with tests, TypeScript, build, and checkpoint.
