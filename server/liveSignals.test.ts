@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildLiveSignals } from "./liveSignals";
-import { applyLiveLevelsToRow, applyLiveQuoteToRow, applyMarketAvailabilityToRow, completedLiveSignalToHistory, countActiveLiveSignalFilters, evaluateLiveSignalOutcome, filterLiveSignals, getLiveSignalFilterBadgeText, getLiveSignalIdentity, isLiveQuoteFresh, isLiveSignalEligible, sortLiveSignals } from "../shared/liveSignals";
+import { applyLiveLevelsToRow, applyLiveQuoteToRow, applyMarketAvailabilityToRow, completedLiveSignalToHistory, countActiveLiveSignalFilters, evaluateLiveSignalOutcome, filterLiveSignals, getLiveSignalFilterBadgeText, getLiveSignalIdentity, getLiveSignalProximity, isLiveQuoteFresh, isLiveSignalEligible, sortLiveSignals } from "../shared/liveSignals";
 
 describe("live signals", () => {
   it("aggregates current signals across supported markets in demo mode", () => {
@@ -74,6 +74,17 @@ describe("live signals", () => {
       expect(guarded.marketStatus).toBe(status);
     }
     expect(applyMarketAvailabilityToRow({ ...row, status: "ACTIVE" }, "OPEN").status).toBe("ACTIVE");
+  });
+
+  it("color-bands live prices approaching fixed TP or SL levels", () => {
+    const longRow = { direction: "LONG" as const, entry: "100.00", takeProfit: "110.00", stopLoss: "95.00" };
+    const shortRow = { direction: "SHORT" as const, entry: "100.00", takeProfit: "90.00", stopLoss: "105.00" };
+    expect(getLiveSignalProximity(longRow, 108)).toBe("NEAR_TP");
+    expect(getLiveSignalProximity(longRow, 96)).toBe("NEAR_SL");
+    expect(getLiveSignalProximity(shortRow, 92)).toBe("NEAR_TP");
+    expect(getLiveSignalProximity(shortRow, 104)).toBe("NEAR_SL");
+    expect(getLiveSignalProximity(longRow, 103)).toBe("NEUTRAL");
+    expect(getLiveSignalProximity(longRow, Number.NaN)).toBe("NEUTRAL");
   });
 
   it("moves a long signal to history at TP and keeps completion identity stable", () => {

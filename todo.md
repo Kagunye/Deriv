@@ -171,7 +171,7 @@
 - [x] Limit OHLC/ATR subscriptions to the selected market while retaining tick subscriptions for every discovered market, with regression coverage.
 - [x] Save a checkpoint for the verified full active-market expansion.
 
-- [ ] Push the latest saved Derivscope code to the user’s GitHub repository and verify the remote commit or export result.
+- [x] Push the latest saved Derivscope code to the user’s GitHub repository and verify the remote commit or export result.
 
 - [x] Diagnose and fix the non-working Signal History section, including query loading/error handling, selected-market filtering, table rendering, and equity curve output.
 - [x] Add regression coverage and verify Signal History on mobile and desktop with full tests, TypeScript, production build, and checkpoint.
@@ -229,3 +229,6 @@
 
 - [x] Rename the live market context section to Live Signals Table and align its copy with strict live-only signal behavior.
 - [x] Verify the renamed section on desktop/mobile with tests, TypeScript, build, and checkpoint.
+
+- [x] Add color-coded Live Signals Table indicators for prices approaching fixed TP or SL levels, with an accessible proximity label.
+- [x] Add proximity regression coverage and verify desktop/mobile UI, TypeScript, build, and checkpoint.

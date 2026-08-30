@@ -60,6 +60,26 @@ export function getLiveSignalIdentity(row: Pick<LiveSignalRow, "symbol" | "direc
   return [row.symbol, row.direction, row.entry, row.takeProfit, row.stopLoss].join("|");
 }
 
+export type LiveSignalProximity = "NEUTRAL" | "NEAR_TP" | "NEAR_SL";
+
+export function getLiveSignalProximity(row: Pick<LiveSignalRow, "direction" | "entry" | "takeProfit" | "stopLoss">, livePrice: number, threshold = 0.25): LiveSignalProximity {
+  if (!Number.isFinite(livePrice) || livePrice <= 0 || row.direction === "WAIT" || !Number.isFinite(threshold) || threshold <= 0) return "NEUTRAL";
+  const entry = Number(row.entry);
+  const takeProfit = Number(row.takeProfit);
+  const stopLoss = Number(row.stopLoss);
+  if (![entry, takeProfit, stopLoss].every(Number.isFinite)) return "NEUTRAL";
+  const targetDistance = Math.abs(takeProfit - entry);
+  const stopDistance = Math.abs(entry - stopLoss);
+  if (targetDistance <= 0 || stopDistance <= 0) return "NEUTRAL";
+  const toTarget = row.direction === "LONG" ? (takeProfit - livePrice) / targetDistance : (livePrice - takeProfit) / targetDistance;
+  const toStop = row.direction === "LONG" ? (livePrice - stopLoss) / stopDistance : (stopLoss - livePrice) / stopDistance;
+  const nearTarget = toTarget >= 0 && toTarget <= threshold;
+  const nearStop = toStop >= 0 && toStop <= threshold;
+  if (nearTarget && !nearStop) return "NEAR_TP";
+  if (nearStop && !nearTarget) return "NEAR_SL";
+  return "NEUTRAL";
+}
+
 export function evaluateLiveSignalOutcome(row: LiveSignalRow, livePrice: number): Exclude<SignalOutcome, "Open"> | null {
   if (!Number.isFinite(livePrice) || livePrice <= 0 || row.direction === "WAIT") return null;
   const takeProfit = Number(row.takeProfit);

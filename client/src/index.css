@@ -276,7 +276,7 @@ button:disabled { cursor: wait; opacity: .6; }
 
 .live-connected-pill { border-color: #d5e7b7; color: #628b3f; background: #f7fbeF; }.live-banner { border-color: #d6e8bc; color: #66864a; background: #f6faed; }.live-banner .banner-icon { color: #78a548; background: #e8f5d5; }.live-banner strong { color: #5d8137; }
 
-.live-signal-row { grid-template-columns: 1.45fr .9fr .72fr .72fr .9fr .9fr .9fr 1.08fr .55fr .72fr .62fr; }.live-quote { display: grid; gap: 2px; color: #5d5953; font-family: "DM Mono", monospace; }.live-quote strong { color: #6e5fd0; font-size: 10px; }.live-quote small { color: #aaa39a; font-size: 8px; }
+.live-signal-row { grid-template-columns: 1.45fr .9fr .72fr .72fr .9fr .9fr .9fr 1.08fr .55fr .72fr .62fr; }.live-quote { display: grid; gap: 2px; color: #5d5953; font-family: "DM Mono", monospace; }.live-quote strong { color: #6e5fd0; font-size: 10px; }.live-quote small { color: #aaa39a; font-size: 8px; }.live-proximity { width: fit-content; padding: 2px 4px; border-radius: 3px; font: 7px "DM Mono", monospace; font-style: normal; letter-spacing: .02em; }.live-proximity.near-tp { color: #628b3f; background: #edf7dd; }.live-proximity.near-sl { color: #b16e4e; background: #fff0e8; }
 
 
 /* Mobile focus pass: keep the selected market and next action in view first. */
