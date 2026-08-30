@@ -223,3 +223,6 @@
 
 - [x] Show live signal status, live Deriv quote, timestamp, and live strength in the selected signal context while retaining fixed Entry, TP, and SL.
 - [x] Add regression coverage and verify the live-context presentation on desktop/mobile with tests, TypeScript, build, and checkpoint.
+
+- [x] Show Actionable Context only for an eligible fresh Live Deriv signal; otherwise show a research-state fallback without actionable trade levels.
+- [x] Add live-only gating regression coverage and verify desktop/mobile UI, TypeScript, build, and checkpoint.
