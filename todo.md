@@ -232,3 +232,10 @@
 
 - [x] Add color-coded Live Signals Table indicators for prices approaching fixed TP or SL levels, with an accessible proximity label.
 - [x] Add proximity regression coverage and verify desktop/mobile UI, TypeScript, build, and checkpoint.
+
+- [ ] Inspect the provided Vercel deployment and determine whether the latest Derivscope build can be deployed there.
+- [ ] If authorized, update and verify the Vercel deployment; otherwise provide the exact access or supported-hosting next step.
+
+- [ ] Remove controllable Manus popup/icon branding from the deployable Vercel UI and document any platform-injected elements separately.
+- [ ] Diagnose and fix the empty Live Signals Table in the Vercel deployment, including production runtime/configuration compatibility.
+- [ ] Validate the fixes with tests, TypeScript, production build, and deployment verification.

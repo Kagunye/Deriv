@@ -150,7 +150,8 @@ function vitePluginManusDebugCollector(): Plugin {
   };
 }
 
-const plugins = [react(), tailwindcss(), jsxLocPlugin(), vitePluginManusRuntime(), vitePluginManusDebugCollector()];
+const isVercelBuild = Boolean(process.env.VERCEL || process.env.VERCEL_ENV);
+const plugins = [react(), tailwindcss(), jsxLocPlugin(), ...(isVercelBuild ? [] : [vitePluginManusRuntime(), vitePluginManusDebugCollector()])];
 
 export default defineConfig({
   plugins,
