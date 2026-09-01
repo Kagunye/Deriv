@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { connectDerivTickStream, getDerivSourceStatus } from "../client/src/lib/derivStream";
+import { connectDerivTickStream, getDerivSourceStatus, parseDerivActiveSymbolsMessage } from "../client/src/lib/derivStream";
 
 class MockWebSocket {
   static instances: MockWebSocket[] = [];
@@ -28,6 +28,11 @@ describe("Deriv tick stream adapter", () => {
     MockWebSocket.instances = [];
     vi.unstubAllGlobals();
     vi.useRealTimers();
+  });
+
+  it("accepts the current active_symbols response without requiring msg_type", () => {
+    const symbols = parseDerivActiveSymbolsMessage(JSON.stringify({ active_symbols: [{ symbol: "R_75", exchange_is_open: 1, is_trading_suspended: 0 }] }));
+    expect(symbols).toEqual([{ symbol: "R_75", exchange_is_open: 1, is_trading_suspended: 0 }]);
   });
 
   it("reports connection errors, reconnects after close, and returns to live-ready status", () => {

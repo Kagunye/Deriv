@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildLiveSignals } from "./liveSignals";
-import { applyLiveLevelsToRow, applyLiveQuoteToRow, applyMarketAvailabilityToRow, completedLiveSignalToHistory, countActiveLiveSignalFilters, evaluateLiveSignalOutcome, filterLiveSignals, getLiveSignalFilterBadgeText, getLiveSignalIdentity, getLiveSignalProximity, isLiveQuoteFresh, isLiveSignalEligible, sortLiveSignals } from "../shared/liveSignals";
+import { applyLiveLevelsToRow, applyLiveQuoteToRow, applyMarketAvailabilityToRow, completedLiveSignalToHistory, countActiveLiveSignalFilters, evaluateLiveSignalOutcome, filterLiveSignals, getLiveSignalFilterBadgeText, getLiveSignalIdentity, getLiveSignalProximity, isLiveQuoteFresh, isLiveSignalEligible, resolveLiveMarketStatus, sortLiveSignals } from "../shared/liveSignals";
 
 describe("live signals", () => {
   it("aggregates current signals across supported markets in demo mode", () => {
@@ -52,6 +52,13 @@ describe("live signals", () => {
     const fallbackRow = applyLiveLevelsToRow(row, 5000, 2);
     expect(fallbackRow.takeProfit).toBe("5031.50");
     expect(fallbackRow.stopLoss).toBe("4985.00");
+  });
+
+  it("promotes unknown catalog status only for a fresh exact live quote", () => {
+    expect(resolveLiveMarketStatus("UNKNOWN", { hasCanonicalQuote: true, feedConnected: true, quoteFresh: true })).toBe("OPEN");
+    expect(resolveLiveMarketStatus("UNKNOWN", { hasCanonicalQuote: false, feedConnected: true, quoteFresh: true })).toBe("UNKNOWN");
+    expect(resolveLiveMarketStatus("CLOSED", { hasCanonicalQuote: true, feedConnected: true, quoteFresh: true })).toBe("CLOSED");
+    expect(resolveLiveMarketStatus("SUSPENDED", { hasCanonicalQuote: true, feedConnected: true, quoteFresh: true })).toBe("SUSPENDED");
   });
 
   it("requires a fresh canonical quote and open connected market for live eligibility", () => {

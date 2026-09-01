@@ -11,6 +11,11 @@ export function isLiveQuoteFresh(epoch: number, nowEpoch = Math.floor(Date.now()
   return Number.isFinite(epoch) && epoch > 0 && epoch <= nowEpoch && nowEpoch - epoch <= maxAgeSeconds;
 }
 
+export function resolveLiveMarketStatus(status: DerivMarketAvailability | undefined, { hasCanonicalQuote, feedConnected, quoteFresh }: { hasCanonicalQuote: boolean; feedConnected: boolean; quoteFresh: boolean }): DerivMarketAvailability | undefined {
+  if (status === "UNKNOWN" && hasCanonicalQuote && feedConnected && quoteFresh) return "OPEN";
+  return status;
+}
+
 export function isLiveSignalEligible({ marketStatus, hasCanonicalQuote, feedConnected, quoteFresh }: { marketStatus?: DerivMarketAvailability; hasCanonicalQuote: boolean; feedConnected: boolean; quoteFresh: boolean }) {
   return marketStatus === "OPEN" && hasCanonicalQuote && feedConnected && quoteFresh;
 }

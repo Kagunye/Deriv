@@ -31,10 +31,17 @@ export function getDerivSourceStatus(status: DerivStreamStatus) {
 
 const DERIV_TICK_ENDPOINT = "wss://api.derivws.com/trading/v1/options/ws/public";
 
+export async function readDerivWebSocketMessage(data: unknown): Promise<string | undefined> {
+  if (typeof data === "string") return data;
+  if (typeof Blob !== "undefined" && data instanceof Blob) return data.text();
+  if (typeof ArrayBuffer !== "undefined" && data instanceof ArrayBuffer) return new TextDecoder().decode(data);
+  return undefined;
+}
+
 export function parseDerivActiveSymbolsMessage(raw: string): DerivActiveSymbol[] | undefined {
   try {
     const data = JSON.parse(raw) as { msg_type?: string; active_symbols?: DerivActiveSymbol[] };
-    return data.msg_type === "active_symbols" && Array.isArray(data.active_symbols) ? data.active_symbols : undefined;
+    return Array.isArray(data.active_symbols) ? data.active_symbols : undefined;
   } catch {
     return undefined;
   }
@@ -55,7 +62,7 @@ export function discoverDerivActiveSymbols(onSymbols: (symbols: DerivActiveSymbo
     socket?.send(JSON.stringify({ active_symbols: "full", req_id: 1 }));
   };
   socket.onmessage = async (event) => {
-    const raw = typeof event.data === "string" ? event.data : typeof Blob !== "undefined" && event.data instanceof Blob ? await event.data.text() : undefined;
+    const raw = await readDerivWebSocketMessage(event.data);
     if (!raw) return;
     const symbols = parseDerivActiveSymbolsMessage(raw);
     if (!symbols) return;
@@ -122,8 +129,10 @@ export function connectDerivCandleStream(subscriptions: Array<{ internalSymbol: 
       onStatus("connected");
       subscriptions.forEach(({ derivSymbol }, index) => socket?.send(JSON.stringify({ ticks_history: derivSymbol, end: "latest", count: 30, style: "candles", granularity: 3600, subscribe: 1, req_id: index + 1 })));
     };
-    socket.onmessage = (event) => {
-      const candles = parseDerivCandleMessage(event.data, subscriptions);
+    socket.onmessage = async (event) => {
+      const raw = await readDerivWebSocketMessage(event.data);
+      if (!raw) return;
+      const candles = parseDerivCandleMessage(raw, subscriptions);
       if (candles) onCandles(candles);
     };
     socket.onerror = () => onStatus("error");
@@ -168,9 +177,11 @@ export function connectDerivTickStream(subscriptions: Array<{ internalSymbol: st
       onStatus("connected");
       subscriptions.forEach(({ derivSymbol }, index) => socket?.send(JSON.stringify({ ticks: derivSymbol, subscribe: 1, req_id: index + 1 })));
     };
-    socket.onmessage = (event) => {
+    socket.onmessage = async (event) => {
       try {
-        const tick = parseDerivTickMessage(event.data, subscriptions);
+        const raw = await readDerivWebSocketMessage(event.data);
+        if (!raw) return;
+        const tick = parseDerivTickMessage(raw, subscriptions);
         if (tick) onTick(tick);
       } catch {
         onStatus("error");

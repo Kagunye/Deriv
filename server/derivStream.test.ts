@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { getDerivReconnectDelay, getDerivSourceStatus, parseDerivCandleMessage, parseDerivTickMessage, selectCandleSubscriptions } from "../client/src/lib/derivStream";
+import { getDerivReconnectDelay, getDerivSourceStatus, parseDerivCandleMessage, parseDerivTickMessage, readDerivWebSocketMessage, selectCandleSubscriptions } from "../client/src/lib/derivStream";
 
 const subscriptions = [{ internalSymbol: "Volatility 75 Index", derivSymbol: "R_75" }];
 
@@ -11,6 +11,13 @@ describe("Deriv public tick stream", () => {
     expect(getDerivSourceStatus("connected")).toBe("LIVE_READY");
     expect(getDerivSourceStatus("error")).toBe("DEMO_DATA");
     expect(getDerivSourceStatus("reconnecting")).toBe("DEMO_DATA");
+  });
+
+  it("normalizes browser WebSocket text, Blob, and ArrayBuffer payloads", async () => {
+    const payload = JSON.stringify({ msg_type: "tick", tick: { symbol: "R_75", quote: 4822.12, epoch: 1787856000 } });
+    expect(await readDerivWebSocketMessage(payload)).toBe(payload);
+    expect(await readDerivWebSocketMessage(new Blob([payload]))).toBe(payload);
+    expect(await readDerivWebSocketMessage(new TextEncoder().encode(payload).buffer)).toBe(payload);
   });
 
   it("maps a Deriv tick response to the dashboard market identifier", () => {

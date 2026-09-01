@@ -239,3 +239,10 @@
 - [x] Remove controllable Manus popup/icon branding from the deployable Vercel UI and document any platform-injected elements separately.
 - [x] Diagnose and fix the empty Live Signals Table in the Vercel deployment, including production runtime/configuration compatibility.
 - [ ] Validate the fixes with tests, TypeScript, production build, and deployment verification.
+
+- [x] Diagnose why the Live Signals Table is empty in the current deployment without weakening strict live-only eligibility.
+- [x] Fix the root cause, add regression coverage, and validate the table with tests, TypeScript, build, and deployment checks.
+
+- [x] Restore OPEN market-status discovery so fresh canonical Deriv quotes can produce Live Signals Table rows.
+- [x] Preserve strict closed/stale/unknown filtering while exposing stable Entry, TP, SL, direction, contract type, strength, and timestamp for manual MT5 execution.
+- [x] Add regression coverage and validate the live table with tests, TypeScript, build, and responsive verification.

@@ -35,7 +35,7 @@ import {
   X,
   Zap,
 } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import {
   AlertPreferences,
@@ -58,7 +58,7 @@ import type { AiMarketSummary } from "../../../shared/aiSummary";
 import { buildEquityCurve, calculateResearchMetrics, calculateSignalAccuracy, getSignalHistoryViewState } from "../../../shared/signalHistory";
 import { calculatePositionSize } from "../../../shared/riskManagement";
 import type { SignalHistory } from "../../../shared/signalHistory";
-import { applyLiveQuoteToRow, applyMarketAvailabilityToRow, completedLiveSignalToHistory, countActiveLiveSignalFilters, evaluateLiveSignalOutcome, filterLiveSignals, getLiveSignalFilterBadgeText, getLiveSignalIdentity, getLiveSignalProximity, isLiveQuoteFresh, isLiveSignalEligible } from "../../../shared/liveSignals";
+import { applyLiveLevelsToRow, applyLiveQuoteToRow, applyMarketAvailabilityToRow, completedLiveSignalToHistory, countActiveLiveSignalFilters, evaluateLiveSignalOutcome, filterLiveSignals, getLiveSignalFilterBadgeText, getLiveSignalIdentity, getLiveSignalProximity, isLiveQuoteFresh, isLiveSignalEligible, resolveLiveMarketStatus } from "../../../shared/liveSignals";
 import type { LiveContractFilter, LiveSignalsSnapshot, LiveSignalRow } from "../../../shared/liveSignals";
 import { evaluateBrowserAlerts, LIVE_ALERTS_STORAGE_KEY, normalizeBrowserPermission, parseBrowserAlerts, serializeBrowserAlerts, upsertBrowserAlert } from "../../../shared/browserAlerts";
 import type { BrowserAlert, BrowserPermission } from "../../../shared/browserAlerts";
@@ -145,6 +145,7 @@ export default function Home() {
   const [browserPermission, setBrowserPermission] = useState<BrowserPermission>("default");
   const [liveQuotes, setLiveQuotes] = useState<Record<string, { price: number; epoch: number; derivSymbol?: string }>>({});
   const [liveAtrBySymbol, setLiveAtrBySymbol] = useState<Record<string, number>>({});
+  const livePlanByIdentity = useRef<Record<string, LiveSignalRow>>({});
   const [completedLiveHistory, setCompletedLiveHistory] = useState<import("../../../shared/signalHistory").HistoricalSignal[]>([]);
   const [liveFeedStatus, setLiveFeedStatus] = useState<DerivStreamStatus>("connecting");
   const [availableMarkets, setAvailableMarkets] = useState<DiscoveredMarket[]>(() => fallbackDiscoveredMarkets().markets);
@@ -162,17 +163,23 @@ export default function Home() {
     if (!liveSignalsQuery.data) return [];
     return liveSignalsQuery.data.rows.flatMap((row) => {
       const discoveredMarket = availableMarkets.find((market) => market.symbol === row.symbol);
-      const canonicalRow = discoveredMarket ? applyMarketAvailabilityToRow({ ...row, marketName: discoveredMarket.name, group: discoveredMarket.group, derivSymbol: discoveredMarket.derivSymbol }, discoveredMarket.availability) : row;
       const liveQuote = liveQuotes[row.symbol];
-      const marketIsOpen = discoveredMarket?.availability === "OPEN";
-      const matchesCanonicalSymbol = Boolean(marketIsOpen && discoveredMarket?.derivSymbol && liveQuote?.derivSymbol === discoveredMarket.derivSymbol);
       const quoteFresh = liveQuote ? isLiveQuoteFresh(liveQuote.epoch) : false;
-      if (!liveQuote || !isLiveSignalEligible({ marketStatus: canonicalRow.marketStatus, hasCanonicalQuote: matchesCanonicalSymbol, feedConnected: liveFeedStatus === "connected", quoteFresh })) return [];
+      const matchesCanonicalSymbol = Boolean(discoveredMarket?.derivSymbol && liveQuote?.derivSymbol === discoveredMarket.derivSymbol);
+      const resolvedMarketStatus = resolveLiveMarketStatus(discoveredMarket?.availability, { hasCanonicalQuote: matchesCanonicalSymbol, feedConnected: liveFeedStatus === "connected", quoteFresh });
+      const canonicalRow = discoveredMarket ? applyMarketAvailabilityToRow({ ...row, marketName: discoveredMarket.name, group: discoveredMarket.group, derivSymbol: discoveredMarket.derivSymbol }, resolvedMarketStatus ?? discoveredMarket.availability) : row;
+      const eligible = isLiveSignalEligible({ marketStatus: canonicalRow.marketStatus, hasCanonicalQuote: matchesCanonicalSymbol, feedConnected: liveFeedStatus === "connected", quoteFresh });
+      if (!eligible) {
+        return [];
+      }
       const precision = discoveredMarket?.precision ?? 5;
-      const liveRow = applyLiveQuoteToRow(canonicalRow, liveQuote.price, precision);
+      const planIdentity = getLiveSignalIdentity(canonicalRow);
+      const fixedPlan = livePlanByIdentity.current[planIdentity] ?? applyLiveLevelsToRow(canonicalRow, liveQuote.price, precision, liveAtrBySymbol[row.symbol]);
+      if (!livePlanByIdentity.current[planIdentity]) livePlanByIdentity.current[planIdentity] = fixedPlan;
+      const liveRow = applyLiveQuoteToRow(fixedPlan, liveQuote.price, precision);
       return [{ ...liveRow, priceSource: "LIVE_DERIV" as const, updatedAt: new Date(liveQuote.epoch * 1000).toISOString() }];
     });
-  }, [availableMarkets, liveFeedStatus, liveQuotes, liveSignalsQuery.data]);
+  }, [availableMarkets, liveAtrBySymbol, liveFeedStatus, liveQuotes, liveSignalsQuery.data]);
   useEffect(() => {
     if (!liveCandidateRows.length) return;
     const alreadyCompleted = new Set(completedLiveHistory.map((record) => getLiveSignalIdentity(record)));
